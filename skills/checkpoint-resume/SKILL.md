@@ -5,41 +5,91 @@ description: Resume work from a specific checkpoint id, deterministically. Trigg
 
 # checkpoint-resume
 
-Dedicated resume entry point for the checkpoint discipline. Takes an optional **4-char
-checkpoint id** and resumes that exact thread.
+Resume work from a checkpoint id. Takes an optional **4-char checkpoint id** and resumes that
+exact thread.
 
-This skill is the thin front door; the full reconcile + staleness logic lives in the
-**`checkpoint`** skill's *Resume* section — follow it there. This file exists so `/checkpoint-resume
-<id>` is a first-class command.
+The pointer schema and the per-surface capture table this skill reconciles against are defined
+once, in the **`checkpoint`** skill (*Per-id pointer schema* and *Checkpoint* step 1). Read those
+when reconciling; the resume procedure itself lives here.
 
-## With an id — `/checkpoint-resume k7f3`
+## Resume (after `/clear`, fresh session)
 
-1. Open `<vault-root>/_CHECKPOINTS.md`, find the row whose `id` matches.
-   - **Not found** → say so, then list the `status: live` rows (newest first) and ask which.
-2. Read the `pointer` file that row names (`<project>/Session Logs/_RESUME-<id>.md`). Read state
-   from **that file and the registry row**, not from the session log's `## Resume pointer` section —
-   see *The registry wins for state* below.
-3. Hand off to the **`checkpoint`** skill's *Resume* steps 2–5: reconcile the fingerprint against
-   live state **for the surfaces the pointer's `surfaces:` field names** (git, ServiceNow, both, or
-   neither — do not run the other paradigm's commands), apply the staleness guard, re-hydrate
-   working state, **resolve the pointer's status** (`complete` on resume, `stale` if abandoned),
-   then restate where things stand and the NEXT action and continue.
+Two entry points. **With an id** (`/checkpoint-resume <id>`, or the user pastes one) — go
+straight to it. **Without an id** — list and ask; never guess by mtime.
 
-   Two things that decide the call and are easy to skim past:
-   - **ServiceNow has its own staleness signals** — a record edited after `checkpoint_at`, an
-     update set now `Complete`/`Ignored`, a different `instance`. The guard's git signals being
-     inapplicable is **not** evidence a pointer is fresh.
-   - **Step 2 gates step 3.** A drifted current-set pointer alone is routine re-hydration; a
-     closed set, a changed record, or a different instance is staleness. Don't repair your way
-     past a fired signal.
+1. **Resolve the pointer.**
+   - **Id given:** open `<vault-root>/_CHECKPOINTS.md`, find the row for that id, and read the
+     `pointer` file it names. If the id isn't in the index, say so and list the live rows.
+   - **No id:** read `_CHECKPOINTS.md` and show the `status: live` rows (newest first: id,
+     project, checkpoint_at, NEXT). Ask the user which id to resume. Do NOT auto-pick, and do
+     NOT fall back to mtime over `_RESUME.md` files.
+2. **Reconcile the fingerprint against LIVE state before trusting a word of it.** Re-run the
+   `checkpoint` skill's Checkpoint step 1 capture for the surfaces the pointer's `surfaces:`
+   field names, and diff against its frontmatter.
 
-## Without an id — `/checkpoint-resume`
+   **The governing rule is: has the world moved past this pointer?** The signals below are how
+   that shows up per surface — they are the known instances of the rule, not its definition. A
+   surface not listed here still obeys the rule; work out its equivalent of "someone else changed
+   this while I was gone."
 
-1. Read `<vault-root>/_CHECKPOINTS.md`. List the `status: live` rows newest-first — show `id`,
-   `project`, `checkpoint_at`, and the one-line `NEXT`.
-2. Ask the user which id to resume. **Never auto-pick**, and never fall back to sorting
-   `_RESUME.md` files by mtime — that is the exact failure the id system removes.
-3. On their choice, proceed as *With an id* above.
+   | Rule | git | ServiceNow |
+   |---|---|---|
+   | Someone else advanced the work | `HEAD` advanced | a **`records_in_flight`** record's `sys_updated_on` is **later than `checkpoint_at`** (normalise the clocks first — one is instance time, the other carries an offset). `staged_but_inert` records do **not** arm this signal |
+   | More landed than the pointer knows | ahead-count grew | the set holds `sys_update_xml` rows the pointer doesn't account for |
+   | Uncommitted work changed | dirty when it claimed clean, **or a different set of `git_dirty_files`** | `sndeck status` shows unpushed edits the pointer didn't record |
+   | The target is gone or closed | branch deleted or merged | **`update_set_state` is now `Complete` or `Ignored` — you cannot push to it** |
+   | You're aimed somewhere else entirely | different branch | **`instance` differs from the pointer's** |
+   | Your local working copy is gone | worktree/checkout deleted | pointer recorded staged records, but `sndeck status` now shows **none** — the scratch was pruned and **unpushed local work is destroyed**. (Pointer recorded `sndeck_staged: none` and there is still none? Nothing was lost — not a signal.) |
+
+   Then apply the **staleness guard**:
+   - **Pointer missing**, OR its `status` is `complete` or `stale`, OR any signal above fires:
+     the pointer is **stale or spent — do NOT narrate it as current**. Tell the user plainly
+     ("no live checkpoint for that id" / "checkpoint is stale — work moved past it"), then report
+     **actual current state derived from the live surfaces** and ask what to resume. Offer to mark
+     it `stale` (step 4) so it stops being re-offered.
+   - **Fingerprint matches live state**: proceed.
+
+   **A signal you could not evaluate is not a signal that passed.** If you lacked the access or the
+   data to check one (you couldn't reach the instance, the pointer never recorded
+   `records_in_flight`, you can't enumerate the set's updates), the fingerprint is **unverified** —
+   say which check you couldn't run and let the user decide. Never report a clean match on evidence
+   you didn't gather. The same rule the schema states for capture — a missing block is a claim you
+   never checked — holds on resume.
+
+   **Precedence over step 3 — the one ambiguity that bites.** Step 3 repairs drift; step 2 decides
+   whether there is anything worth repairing. **Step 3 runs only after step 2 clears.** Do not
+   "fix" a fired staleness signal by quietly setting the update set and carrying on.
+
+   The distinction that matters, because these look identical at a glance:
+   - **Your pointer moved → re-hydrate (step 3).** The current update set differs from the
+     pointer's, but that set is still `In progress` and nothing else changed. This is *routine* —
+     the sndeck current-set pointer is **per-user and shared across sessions**, so it drifts on its
+     own. Re-set it and continue; this alone is not staleness.
+   - **The world moved → stale (step 2).** The set is `Complete`/`Ignored`, or a record changed
+     after `checkpoint_at`, or the instance differs, or unrecorded updates landed in the set.
+     Stop and ask.
+
+   Treating the first as staleness blocks normal work; treating the second as drift silently
+   resumes on top of someone else's changes.
+3. **Re-hydrate working state** the pointer names — confirm the update set is current and still
+   open, the branch is checked out, the staging area holds what the pointer recorded. Fix drift
+   before acting.
+4. **Resolve the pointer's status.** One of:
+   - **Resumed** → flip that id's row to `status: complete` in `_CHECKPOINTS.md` (and the per-id
+     file) so a spent pointer is never re-offered as live. If the project also has a legacy
+     `<project>/Session Logs/_RESUME.md`, consume it: overwrite it with `status: complete` and a
+     one-line tombstone naming the id, so it can't be mis-read as live later. If work
+     continues and you re-checkpoint, it flips back to `live` under the SAME id (`checkpoint` skill, Checkpoint step 2).
+   - **Stale and abandoned** → flip it to `status: stale`, with the user's OK. This is why the
+     third status exists: leaving it `live` re-offers dead work on every future bare
+     `/checkpoint-resume`, and marking it `complete` claims work finished that never did.
+   - **Stale but the user still wants it** → leave it `live` and re-checkpoint under the same id
+     once you've re-established real working state.
+5. **Restate** where things stand + the NEXT action in one or two lines, then continue.
+
+If someone hand-wrote a session log but no per-id pointer / index row exists, that log was never
+checkpointed — treat it as history, not a live handoff, and reconstruct current state from the
+live surfaces (the `checkpoint` skill's step 1 table).
 
 ## The registry wins for state
 
@@ -47,9 +97,8 @@ The session log's `## Resume pointer` section is a **convenience copy**, written
 behind. `_CHECKPOINTS.md` and the per-id pointer are authoritative. When they disagree, believe the
 registry and don't narrate the log's pointer at all — not even as "the log says X, but".
 
-This is not a theoretical lag. In one real session the log's pointer was wrong **twice inside
-ninety minutes** — the update set it named was completed, then a fresh one was created — while the
-registry row was correct both times. A stale copy that a reader trusts is worse than no copy.
+The log's copy is written once and never corrected, while the registry is updated on every
+checkpoint and resume. A stale copy that a reader trusts is worse than no copy.
 
 The log's `## Checkpoints` blocks are a different thing entirely: narrative, past tense, what landed
 in each segment. They cannot go stale, and they are the right thing to read for *what happened
@@ -57,8 +106,8 @@ before you got here* — as history, never as current state.
 
 ## Notes
 
-- If `_CHECKPOINTS.md` doesn't exist, no checkpoint was ever written with this version — tell the
-  user plainly and reconstruct current state from the live surfaces (git, ServiceNow, or whatever
-  the work actually lives on), don't narrate an old `_RESUME.md` as live.
+- If `_CHECKPOINTS.md` doesn't exist, there are no checkpoints to resume — tell the user plainly
+  and reconstruct current state from the live surfaces (git, ServiceNow, or whatever the work
+  actually lives on). A `_RESUME.md` file without a registry row is history, not a live handoff.
 - `status` is `live` | `complete` | `stale`. Bare `/checkpoint-resume` lists only `live` rows.
 - Ids are minted by the `checkpoint` skill (4 chars, alphabet `23456789abcdefghjkmnpqrstuvwxyz`).

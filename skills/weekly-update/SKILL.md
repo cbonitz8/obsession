@@ -110,8 +110,9 @@ every week trains the reader to skim the section it's in.
 1. The update, in chat, ready to send.
 2. **A cut list** — what was left out and why, in one line each. This is where the judgment
    is visible and where the user catches a wrong cut.
-3. The note written to `Weekly Updates/YYYY-MM-DD.md` via the create recipe with
-   `sn_category=weekly_update` (see the `obsession` skill for the recipe and CLI usage).
+3. The note written to `Weekly Updates/YYYY-MM-DD.md` with the full frontmatter from the
+   `obsession` skill's SCHEMAS.md → Weekly Update. There is no vault template, so create it with
+   Write (full frontmatter + body), not `create template=`.
 
 If `focus:` wasn't supplied, ask once — one question, then proceed. Never store the focus;
 leadership priorities drift and a stale note silently weights the wrong section for weeks.

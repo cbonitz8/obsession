@@ -4,6 +4,7 @@ Every file carries standardized YAML frontmatter. These are the **schema** — t
 
 ## Sync fields (optional — only with a sync plugin like Snobby)
 
+- `sn_sys_id` — remote record id; empty on a new file (the create recipe resets the template's value)
 - `sn_category` — maps to remote document category (see Category reference)
 - `sn_project` — maps to remote project field
 - `sn_tags` — comma-separated tags (e.g., "archived", "complete")
@@ -42,11 +43,11 @@ sn_synced: false
 ---
 ```
 
-- Append after each significant change
+- Fill the template's sections in place (see SKILL.md → Writing to session logs); Open Issues and Changed Files can be kept current during the session, Summary and Changes are written at wrap-up
 - Tag post-deploy actions with `#post-deploy` immediately
 - Include changed files at end of session
 - Set `status: complete` during the wrap-up checklist
-- Body sections: `## Summary`, `## Changes`, `## Open Issues`, `## Changed Files`, `## Resume pointer`, `## Session Notes`. `## Checkpoints` is **transient**, not part of the template and not part of a finished log — the `checkpoint` skill appends a dated block there per segment, and wrap-up consolidates them into Summary/Changes and deletes the section. A completed log (`status: complete`) still carrying one means curation was skipped. The **Resume pointer** is the post-`/clear` handoff — machine-crisp state for a fresh session to continue from: current update set/branch/working state, what landed and where, the single NEXT action, the frontier, and any pending verification. Add this section to the vault's `Templates/Session Log` so every new log carries it.
+- Body sections: `## Summary`, `## Changes`, `## Open Issues`, `## Changed Files`, `## Resume pointer`, `## Session Notes`. `## Checkpoints` is **transient**, not part of the template and not part of a finished log — the `checkpoint` skill appends a dated block there per segment, and wrap-up consolidates them into Summary/Changes and deletes the section. A completed log (`status: complete`) still carrying one means curation was skipped. The **Resume pointer** is the post-`/clear` handoff — machine-crisp state for a fresh session to continue from: current update set/branch/working state, what landed and where, the single NEXT action, the frontier, and any pending verification.
 
 ## Daily Log
 
@@ -135,7 +136,7 @@ sn_synced: false
 - No `author` field in frontmatter (multiple authors per file)
 - Dashboard links to the latest standup via dataview query
 
-The date arithmetic and the per-author section rules live with the wrap-up step that writes standups (SKILL.md → Wrapping Up → Standup notes), since that is the only place they fire.
+The date arithmetic and the per-author section rules live in [STANDUP.md](STANDUP.md).
 
 ## Component Doc
 
@@ -150,6 +151,23 @@ sn_synced: false
 ---
 ```
 
+## Weekly Update
+
+```yaml
+---
+date: YYYY-MM-DD                # required — the window's end date
+type: weekly-update             # required — literal "weekly-update"
+author: <identifier>            # required
+sn_category: weekly_update
+sn_project: ""
+sn_tags: ""
+sn_synced: false
+---
+```
+
+- One file per week: `Weekly Updates/YYYY-MM-DD.md`, written by the `weekly-update` skill
+- No vault template exists — create it with Write, full frontmatter plus body
+
 ## Index
 
 ```yaml
@@ -163,4 +181,4 @@ sn_synced: false
 ```
 
 - Single file: `Index/index.md`, auto-maintained by the LLM — not manually edited
-- Format and update workflows live in SKILL.md → Vault Index
+- Format and update workflows live in [INDEX.md](INDEX.md)

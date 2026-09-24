@@ -1,32 +1,27 @@
 ---
 name: checkpoint
-description: Use to checkpoint work before clearing context and to resume after. Trigger on /checkpoint, "checkpoint", "save progress before I clear", "wrap up so I can /clear", "resume from where we left off", "pick up the last checkpoint". Bridges the update-log -> /clear -> resume loop by writing a machine-crisp Resume pointer addressed by a short checkpoint id, registered in a vault-wide index so resume lands on the EXACT thread, never a guess.
+description: "Use to checkpoint work before clearing context. Trigger on /obsession:checkpoint, \"checkpoint\", \"save progress before I clear\", \"wrap up so I can /clear\". Writes a machine-crisp Resume pointer addressed by a short checkpoint id and registers it in the vault-wide _CHECKPOINTS.md index, so a later /checkpoint-resume lands on the EXACT thread. Bare /checkpoint is Claude Code's built-in rewind, not this skill. For resuming, use checkpoint-resume."
 ---
 
 # checkpoint
 
-Bridges the **update session log → `/clear` → resume** loop. Two directions; pick by
-what the user is doing.
+Bridges the **update session log → `/clear` → resume** loop. This skill is the checkpoint
+direction; the resume direction is the `checkpoint-resume` skill, which reconciles against the
+schema and capture table defined here.
 
 The `/clear` itself is a harness command only the human runs — this skill CANNOT clear
-its own context. So the checkpoint direction ends by telling the user it's safe to clear;
-the resume direction starts a fresh session from the written pointer.
+its own context. So a checkpoint ends by telling the user it's safe to clear.
 
-## Why ids: two failures a single per-project pointer caused
+## Why ids
 
-Earlier this skill wrote ONE `<project>/Session Logs/_RESUME.md` per project and resume
-guessed which project by recency. That produced two silent failures:
+Several threads can be live at once, across projects and within one project. Every checkpoint
+is therefore **addressable by a short id**, registered in a **vault-wide index**, and gets its
+**own pointer file** that no other thread overwrites. Picking a pointer by recency resumes the
+wrong project's thread, and a shared per-project file lets a second thread destroy the first's
+pointer — so resume by id lands on the exact thread, and resume without an id lists the live
+ones and asks.
 
-1. **Wrong-thread resume across projects** — recency picked a different project's pointer.
-2. **Intra-project clobber** — a project with two live threads had the second checkpoint
-   *overwrite* the first thread's pointer, destroying it.
-
-The fix: every checkpoint is **addressable by a short id** and registered in a **vault-wide
-index**, and each id gets its **own durable pointer file** that no other thread overwrites.
-Resume by id lands on the exact thread; resume without an id lists the live ones and asks —
-it never guesses by mtime.
-
-## The three artifacts
+## The two artifacts
 
 1. **Per-id pointer** — `<project>/Session Logs/_RESUME-<id>.md`. The durable, high-fidelity
    handoff for ONE thread. Never clobbered by another thread (different id = different file).
@@ -34,9 +29,9 @@ it never guesses by mtime.
 2. **Vault index** — `<vault-root>/_CHECKPOINTS.md`. One row per checkpoint id. The
    authoritative "what can I resume, and where does it live" registry. Resume reads THIS, not
    mtime. Do not hand-edit ids.
-3. **Latest alias** — `<project>/Session Logs/_RESUME.md`. Overwritten each checkpoint with a
-   copy of the newest per-id pointer for that project. Back-compat convenience only ("resume
-   this project's most recent"); the index + per-id files are authoritative.
+
+A per-project `<project>/Session Logs/_RESUME.md` (no id) is a legacy file; this skill never
+writes it. Resume consumes one it finds; nothing else reads it.
 
 ### Checkpoint id
 
@@ -125,11 +120,12 @@ NEXT: <the single first action the resuming session should take>
 ```
 
 Newest row on top. One row per id — **upsert** (update the existing row when re-checkpointing
-that id; append a new row for a new id). Never delete rows on checkpoint; resume flips status.
+that id; append a new row for a new id). Never delete rows. Status flips only on resume, or at
+`obsession` wrap-up when there is evidence the thread's work landed — never for inactivity.
 
 `status` is `live` | `complete` | `stale`. Only `live` rows are offered by a bare
 `/checkpoint-resume`. `stale` exists so an abandoned thread can stop being offered without
-being falsely recorded as finished — see Resume step 4.
+being falsely recorded as finished — see `checkpoint-resume` step 4.
 
 ## Checkpoint (before `/clear`)
 
@@ -228,10 +224,8 @@ can continue without re-deriving anything.
 
    **Landed delta only — nothing else.** Not NEXT, not the current set/branch/instance, not the
    frontier, not pending verification. Those are state; they live in the pointer, single-sourced,
-   and resume consumes them. Every extra durable copy is one more thing that can lie to a future
-   session: a Resume pointer went stale twice inside ninety minutes in one real session (the set
-   was completed, then a new one created), and a copy of it pasted into the log would have outlived
-   the thread with nothing to correct it.
+   and resume consumes them. State can change within the hour (a set completed, a new one
+   created); a copy pasted into the log outlives the thread with nothing to correct it.
 
    **Nothing landed since the last block? Write nothing.** A checkpoint taken purely to survive a
    `/clear` mid-thought has no narrative in it. An empty block is not neutral — at wrap-up it reads
@@ -247,14 +241,12 @@ can continue without re-deriving anything.
    `status: complete` only if there is genuinely nothing to resume.
 7. **Upsert the index row** in `<vault-root>/_CHECKPOINTS.md` (create the file with the header +
    table if missing). Newest on top.
-8. **Overwrite the latest alias** `<project>/Session Logs/_RESUME.md` with a copy of this per-id
-   pointer (back-compat).
-9. **Leave Summary/Changes for wrap-up.** Step 5's block is this segment's narrative record —
+8. **Leave Summary/Changes for wrap-up.** Step 5's block is this segment's narrative record —
    don't also pre-write Summary from it, because wrap-up consolidates every block into that section
    and a half-written Summary just gives curation something to reconcile. Open Issues and Changed
    Files are fine to keep current as you go. Optionally run `obsession`'s full wrap-up
    (daily log, standup, index) if the user wants it — ask, don't assume.
-10. **Tell the user it's safe to `/clear`, and SURFACE THE ID prominently**, e.g.:
+9. **Tell the user it's safe to `/clear`, and SURFACE THE ID prominently**, e.g.:
     > Checkpoint **`k7f3`** saved (EIS 2.0). Resume with **`/checkpoint-resume k7f3`**.
     Also name the session-log path + the one-line NEXT action. Stop — they press clear.
 
@@ -273,90 +265,18 @@ not to save effort. Each would be actively wrong:
   a log sink.
 
 If a checkpoint really is the end of the day's work, it is a wrap-up, not a checkpoint — run
-`obsession`'s wrap-up (step 9) and let the verification steps do their job.
+`obsession`'s wrap-up (step 8) and let the verification steps do their job.
 
-## Resume (after `/clear`, fresh session)
+## Resume
 
-Two entry points. **With an id** (`/checkpoint-resume <id>`, or the user pastes one) — go
-straight to it. **Without an id** — list and ask; never guess by mtime.
-
-1. **Resolve the pointer.**
-   - **Id given:** open `<vault-root>/_CHECKPOINTS.md`, find the row for that id, and read the
-     `pointer` file it names. If the id isn't in the index, say so and list the live rows.
-   - **No id:** read `_CHECKPOINTS.md` and show the `status: live` rows (newest first: id,
-     project, checkpoint_at, NEXT). Ask the user which id to resume. Do NOT auto-pick, and do
-     NOT fall back to mtime over `_RESUME.md` files.
-2. **Reconcile the fingerprint against LIVE state before trusting a word of it.** Re-run step 1's
-   capture for the surfaces the pointer's `surfaces:` field names, and diff against its frontmatter.
-
-   **The governing rule is: has the world moved past this pointer?** The signals below are how
-   that shows up per surface — they are the known instances of the rule, not its definition. A
-   surface not listed here still obeys the rule; work out its equivalent of "someone else changed
-   this while I was gone."
-
-   | Rule | git | ServiceNow |
-   |---|---|---|
-   | Someone else advanced the work | `HEAD` advanced | a **`records_in_flight`** record's `sys_updated_on` is **later than `checkpoint_at`** (normalise the clocks first — one is instance time, the other carries an offset). `staged_but_inert` records do **not** arm this signal |
-   | More landed than the pointer knows | ahead-count grew | the set holds `sys_update_xml` rows the pointer doesn't account for |
-   | Uncommitted work changed | dirty when it claimed clean, **or a different set of `git_dirty_files`** | `sndeck status` shows unpushed edits the pointer didn't record |
-   | The target is gone or closed | branch deleted or merged | **`update_set_state` is now `Complete` or `Ignored` — you cannot push to it** |
-   | You're aimed somewhere else entirely | different branch | **`instance` differs from the pointer's** |
-   | Your local working copy is gone | worktree/checkout deleted | pointer recorded staged records, but `sndeck status` now shows **none** — the scratch was pruned and **unpushed local work is destroyed**. (Pointer recorded `sndeck_staged: none` and there is still none? Nothing was lost — not a signal.) |
-
-   Then apply the **staleness guard**:
-   - **Pointer missing**, OR its `status` is `complete` or `stale`, OR any signal above fires:
-     the pointer is **stale or spent — do NOT narrate it as current**. Tell the user plainly
-     ("no live checkpoint for that id" / "checkpoint is stale — work moved past it"), then report
-     **actual current state derived from the live surfaces** and ask what to resume. Offer to mark
-     it `stale` (step 4) so it stops being re-offered.
-   - **Fingerprint matches live state**: proceed.
-
-   **A signal you could not evaluate is not a signal that passed.** If you lacked the access or the
-   data to check one (you couldn't reach the instance, the pointer never recorded
-   `records_in_flight`, you can't enumerate the set's updates), the fingerprint is **unverified** —
-   say which check you couldn't run and let the user decide. Never report a clean match on evidence
-   you didn't gather. The same rule the schema states for capture — a missing block is a claim you
-   never checked — holds on resume.
-
-   **Precedence over step 3 — the one ambiguity that bites.** Step 3 repairs drift; step 2 decides
-   whether there is anything worth repairing. **Step 3 runs only after step 2 clears.** Do not
-   "fix" a fired staleness signal by quietly setting the update set and carrying on.
-
-   The distinction that matters, because these look identical at a glance:
-   - **Your pointer moved → re-hydrate (step 3).** The current update set differs from the
-     pointer's, but that set is still `In progress` and nothing else changed. This is *routine* —
-     the sndeck current-set pointer is **per-user and shared across sessions**, so it drifts on its
-     own. Re-set it and continue; this alone is not staleness.
-   - **The world moved → stale (step 2).** The set is `Complete`/`Ignored`, or a record changed
-     after `checkpoint_at`, or the instance differs, or unrecorded updates landed in the set.
-     Stop and ask.
-
-   Treating the first as staleness blocks normal work; treating the second as drift silently
-   resumes on top of someone else's changes.
-3. **Re-hydrate working state** the pointer names — confirm the update set is current and still
-   open, the branch is checked out, the staging area holds what the pointer recorded. Fix drift
-   before acting.
-4. **Resolve the pointer's status.** One of:
-   - **Resumed** → flip that id's row to `status: complete` in `_CHECKPOINTS.md` (and the per-id
-     file) so a spent pointer is never re-offered as live. If work continues and you re-checkpoint,
-     it flips back to `live` under the SAME id (step 2 of Checkpoint).
-   - **Stale and abandoned** → flip it to `status: stale`, with the user's OK. This is why the
-     third status exists: leaving it `live` re-offers dead work on every future bare
-     `/checkpoint-resume`, and marking it `complete` claims work finished that never did.
-   - **Stale but the user still wants it** → leave it `live` and re-checkpoint under the same id
-     once you've re-established real working state.
-5. **Restate** where things stand + the NEXT action in one or two lines, then continue.
-
-If someone hand-wrote a session log but no per-id pointer / index row exists, that log was never
-checkpointed — treat it as history, not a live handoff, and reconstruct current state from the
-live surfaces (step 1's table).
+Resume is the `checkpoint-resume` skill. It re-runs step 1's capture table above against the
+pointer's `surfaces:` to reconcile the fingerprint, so the table and the pointer schema live here
+as the single definition both directions use.
 
 ## Notes
 
 - This skill is the *discipline*; `obsession` does the log file I/O (templates,
-  frontmatter, daily log, standup, index). The per-id pointer, the `_CHECKPOINTS.md` index, and
-  the `_RESUME.md` alias are owned by THIS skill — write them directly.
-- `/checkpoint-resume [id]` is the dedicated resume entry point (its own skill); it defers all
-  reconcile/staleness detail to the Resume section above.
-- The harness auto-summarizes context across `/clear`, but that's lossy — the written pointer is
-  the durable, high-fidelity handoff. The fingerprint is what keeps it honest across time.
+  frontmatter, daily log, standup, index). The per-id pointer and the `_CHECKPOINTS.md` index
+  are owned by THIS skill — write them directly.
+- `/clear` discards the conversation entirely; the written pointer is the only handoff that
+  survives it. The fingerprint is what keeps it honest across time.

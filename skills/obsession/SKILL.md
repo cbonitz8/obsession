@@ -7,9 +7,11 @@ description: Use when starting a work session (to load recent project context), 
 
 Track work sessions, daily progress, and standup notes in an Obsidian vault.
 
-Reference lives in three disclosed files, loaded on demand:
+Reference lives in five disclosed files, loaded on demand:
 - **[SCHEMAS.md](SCHEMAS.md)** — frontmatter schema for every file type. Read before creating or editing a file's frontmatter.
 - **[REFERENCE.md](REFERENCE.md)** — vault structure, naming conventions, tags, backlink rules. Read when placing a new file or wiring links.
+- **[STANDUP.md](STANDUP.md)** — standup date arithmetic, the existence check, section ownership, and the headline+evidence format. Read at wrap-up step 4 or whenever writing a standup.
+- **[INDEX.md](INDEX.md)** — vault index format, incremental update, full rebuild, and vault lint. Read at wrap-up step 5, on "rebuild the index", or on "lint the vault".
 - **[FALLBACK.md](FALLBACK.md)** — built-in-tool equivalents for every CLI command. Read only when the CLI is unavailable.
 
 ## CLI Configuration
@@ -128,6 +130,8 @@ Then set the file's own dynamic properties (`project`, `author`, `sn_project`, �
   ```bash
   obsidian vault="X" create path="<project>/Session Logs/<description>.md" template="Session Log"
   # run the create recipe with sn_category=session_log, then:
+  obsidian vault="X" property:set name="date" value="<YYYY-MM-DD>" path="<...>.md"
+  obsidian vault="X" property:set name="status" value="in-progress" path="<...>.md"
   obsidian vault="X" property:set name="project" value="<Project Name>" path="<...>.md"
   obsidian vault="X" property:set name="author" value="<author>" path="<...>.md"
   obsidian vault="X" property:set name="sn_project" value="<Project Name>" path="<...>.md"
@@ -161,7 +165,7 @@ obsidian vault="X" append path="<session>.md" content="## <new heading>\n\n<cont
 
 ## Wrapping Up
 
-**Checklist — run at session end (every item is mandatory):**
+**Checklist — run at session end, in order.** Order matters: the daily log (3) and standup (4) roll up from the session log curated in step 2, so a step run early reads unvetted state.
 
 ### 1. Verify completed work
 - [ ] Re-read every overview you touched this session
@@ -179,9 +183,10 @@ If the session checkpointed, the log already carries a `## Checkpoints` section:
 
 - [ ] **Consolidate `## Checkpoints` into Summary and Changes, then delete the section.** Group by outcome, not by checkpoint — three blocks describing one feature collapse into one Summary line. Anything still unfinished folds into Open Issues.
 - [ ] **This step is mandatory, and it is not done until `## Checkpoints` is gone.** Skip it and the log degrades into a pile of dated deltas under an empty Summary — strictly worse than composing from memory, because it *looks* written. Done means: Summary reads as one session's story, every block's content is accounted for somewhere in the log, and the section no longer exists.
-- [ ] Session never checkpointed (no `## Checkpoints` section)? Compose Summary and Changes directly, as before.
+- [ ] Session never checkpointed (no `## Checkpoints` section)? Compose Summary and Changes directly from the session's work.
 - [ ] Fill each placeholder section — Summary, Changes, Open Issues, Changed Files, **Resume pointer** — **in place with the Read + Edit tools** (the CLI has no find/replace; `append` would duplicate the existing headers). Replace `## Summary\n` with the header plus its content, and so on for each.
 - [ ] **The Resume pointer is the handoff.** Fill it machine-crisp so a fresh session (after `/clear`, zero memory of this conversation) can continue without re-deriving: current update set/branch/working state, what landed and where, the single NEXT action, the frontier, and any pending verification (human test, review, deploy). Verify each line against real state — don't write what you hoped happened. (See the `checkpoint` skill for the same discipline as a standalone trigger.) It is a **convenience copy**: if the thread was checkpointed, `_CHECKPOINTS.md` and the per-id pointer are authoritative and win any disagreement.
+- [ ] **Close a finished checkpoint thread — only on evidence.** If this session resumed or checkpointed an id and that thread's work has landed (its NEXT is done and verified against live state, nothing left pending but human acts tracked in Open Issues), flip its `_CHECKPOINTS.md` row and its `_RESUME-<id>.md` to `status: complete`. Never flip a row because the thread looks inactive, its pane closed, or time passed — a parked thread is normal and stays `live`. No evidence either way? Leave it `live`.
 - [ ] Set status complete: `obsidian vault="X" property:set name="status" value="complete" path="<session>"`
 
 ### 3. Daily log
@@ -202,115 +207,10 @@ Runs **after** step 2's curation, never alongside it. Roll up from the curated S
 
 ### 4. Standup notes
 
-**Compute the standup date FIRST, before any file operation.** The standup file is dated for the meeting day = the **next business day after the work being recapped**.
-
-- `<work_day>` = `currentDate` from the environment (the day work happened — typically today)
-- `<standup_date>` = next business day after `<work_day>`, skipping Saturday, Sunday, and known holidays:
-  - Work Mon → standup Tue; work Fri → standup **Mon**; work pre-holiday → standup first business day after
-- If unsure whether a date is a holiday, ask the user before creating the file
-- Use the computed `<standup_date>` as `YYYY-MM-DD` in every command below
-
-- [ ] **Rule out an existing standup before creating** — one file per day is shared by the whole team, so a duplicate is easy to make when your local vault is behind the server. Resolve in order:
-
-  1. **Local check** — is the file already in the vault?
-     ```bash
-     # Also catches collision variants like "2026-04-22 (abc123).md"
-     ls "<vault_path>/Standups/" | grep "<standup_date>"
-     ```
-     Found → skip creation, go to the per-author step.
-
-  2. **Not local → query the sync backend directly (authoritative).** If the vault syncs to a backend an available MCP can query (e.g. a ServiceNow MCP fronting the sync plugin's table), query it for a standup dated `<standup_date>` — this settles existence without a manual sync round-trip. Connection details (instance, table, field names) live in your environment config (CLAUDE.md), not here.
-     - **Exists on server** → a teammate made it and you haven't pulled it. Tell the user who and when (from updated-by / updated-on), ask them to **sync the plugin to pull it down**, then continue to the per-author step so the plugin's merge reconciles your section. **STOP until the user confirms the sync.**
-     - **Not on server** → safe to create (below).
-
-  3. **No queryable backend → manual gate.** Ask: *"No standup for `<standup_date>` found locally and I can't check the server. Please sync and confirm no one else created it, then I'll create it."* **STOP until confirmed.**
-
-  Create only once existence is ruled out:
-  ```bash
-  obsidian vault="X" create path="Standups/<standup_date>.md" template="Standup"
-  # run the create recipe with sn_category=standup, then:
-  obsidian vault="X" property:set name="date" value="<standup_date>" path="Standups/<standup_date>.md"
-  ```
-
-- [ ] **Own exactly one `### <author>` section; preserve everyone else's.** Read the standup first. If your section exists, Read + Edit to **add** bullets — never replace content, never append a second heading like `### Alice (Evening)`:
-  - **Done / prior days:** keep existing bullets; add a new day block only for work on days not yet listed
-  - **Next:** keep all existing bullets, append new ones for work since your last update
-  - **Blockers:** update only when status changed
-  ```bash
-  # Section does NOT exist yet — append it (see Section shape below for the full recipe):
-  obsidian vault="X" append path="Standups/<standup_date>.md" content="### <author>\n\n**Done (<work_day>):**\n\n- **Headline claim.**\n  - Evidence.\n\n**Next:**\n- Next steps\n\n**Blockers:** None"
-  ```
-
-**Section shape.** Every `### <author>` section is these four parts, in this order:
-
-1. **Continuity line** — italic, one sentence, only when your previous entry was in an earlier standup. What that entry covered plus a wikilink to it, so a reader who missed a day can catch up without hunting.
-2. **`**Done (<work_day>):**`** — the day's outcomes. Name the date; don't write "Yesterday".
-3. **`**Next:**`** — what `<standup_date>` picks up.
-4. **`**Blockers:**`** — `None`, or what you need and from whom.
-
-**Every Done item is a headline plus its evidence.**
-
-- The top-level bullet is **one bold sentence** carrying the outcome *and* the part that wasn't expected. A reader who stops there has the news.
-- Indented under it: the numbers, the table/field/file names, the trap the next person would hit, the assumption that turned out wrong. All detail lives here — never in the headline.
-- Blank line between top-level bullets. Sub-bullets stay tight under their headline.
-- Deep dives link out instead of growing: `See [[<project>/Session Logs/<name>|the session log]]`.
-- Group by outcome, not chronology. One bullet per outcome even if it spanned three sessions; one bullet per session is the shape to avoid.
-- Corrections, reverts, and tooling gotchas get their own headline bullets — they are the highest-value lines in the note, not footnotes.
-- Numbers over adjectives: `6,848 vs 2,893 records`, `765/765 across 217 groups`, `0 → 11 edges` — not "several" or "much better".
-
-**Standard format** (one work day rolls into the standup — e.g. Tue recaps Mon):
-```markdown
-### <author>
-
-*Previous entry — **2026-08-17**: contacts scope cuts, workbook import end to end, three validation fixes. Full write-up: [[Standups/2026-08-17|2026-08-17 standup]].*
-
-**Done (2026-08-18):**
-
-- **Dropped 8 legacy columns off the region table, and none of them needed the data migration the backlog assumed.**
-  - All 16 regions carrying a dealer group already matched their master exactly; the 11 with IT data held test junk (`test/test/test`, `text me pls`).
-  - The backlog was also wrong that the phase was unblocked — `Create Cyber Group` was still active and still writing all 8 values right up to the delete.
-
-- **Two intake paths were silently discarding the rep-entered contact.** Name, email and phone were written to columns that no longer exist, and a write to a missing column is a no-op with no error.
-  - Trap that would have cost a day: intake-written rows must be `u_manual = true`, or the nightly sweep deactivates them within 24 hours with only a `gs.warn` to show.
-
-- **Workbook delivered for <customer>.** See [[VMS/Session Logs/service provider workbook|the session log]].
-  - The finding underneath it: questionnaires attach two ways and the portal reads only one — 6,848 records via one column against 2,893 via the other.
-
-- **Corrections on the record.** The nav offset shipped twice from CSS arithmetic without ever loading the page; measured properly, the original was already correct. All of it backed out.
-
-**Next:**
-- <what <standup_date> picks up — one line each, no sub-bullets needed>
-
-**Blockers:** None (or: what you need, from whom)
-```
-
-**Multi-day format** — whenever more than one work day rolls in (Mon recapping Fri+weekend, post-holiday, …). One `**Done (<date>):**` block per day, same headline+evidence shape inside each:
-```markdown
-### <author>
-
-**Done (2026-03-28, Friday):**
-
-- **Headline claim.**
-  - Evidence.
-
-**Done (2026-03-31, Monday):**
-
-- **Headline claim.**
-  - Evidence.
-
-**Next:**
-- Plans for <standup_date>
-
-**Blockers:** None (or list any)
-```
-
-- Check daily logs since the last standup; include every day that has session logs (skip days with none)
-- One `Done` block fits only when exactly one work day rolls in — otherwise one block per day
-- `Next` describes plans for `<standup_date>`, not actuals from `<work_day>`
-- Source the headlines from the session logs' **curated** Summary (step 2) and Resume pointer; if a session log has no headline-worthy outcome, it doesn't earn a bullet
+- [ ] Write or extend your `### <author>` section per [STANDUP.md](STANDUP.md): compute the meeting date first, rule out an existing file (local → sync backend → ask), then add to your one section without touching anyone else's. Source headlines from step 2's curated Summary.
 
 ### 5. Update the vault index
-- [ ] Follow the **Incremental Update** workflow under Vault Index below
+- [ ] Follow the **Incremental Update** workflow in [INDEX.md](INDEX.md)
 
 ### 6. Archive handling
 Archived status is frontmatter, not a folder move:
@@ -324,68 +224,6 @@ The sync plugin handles archive status if configured.
 - [ ] Backlinks in active files point to correct paths
 - [ ] No overview holds stale status claims or implementation detail
 - [ ] All new/modified files have `sn_synced: false` (the plugin sets this on edit)
-
-## Vault Index
-
-`Index/index.md` is a flat catalog of every significant file with a one-line summary — a single-read overview of the vault that saves the LLM from scanning every folder.
-
-### Format
-
-Entries grouped by type, one line each: wikilink + summary + status. Active items sort before completed within a group; alphabetical within groups.
-
-```markdown
-## Active Projects
-- [[Project/Project Overviews/Project Overview|Project Name]] — One-line description (status)
-
-## Active Areas
-- [[Area/Project Overviews/Area Overview|Area Name]] — One-line description
-
-## Active Design Specs
-- [[Project/Design Specs/plan-name|plan-name]] — One-line purpose (status)
-
-## Resources
-- [[Resources/Component Name|Component Name]] — One-line description
-
-## Recent Session Logs
-- [[Project/Session Logs/description|description]] — YYYY-MM-DD, author
-
-## Recent Daily Logs
-- [[Daily Logs/description|description]] — YYYY-MM-DD
-
-## Completed Projects
-- [[Project/Project Overviews/Project Overview|Project Name]] — Completed YYYY-MM-DD
-```
-
-- One line per entry, summaries concise, written from the file's current content (not copied from stale sources)
-- Session and daily logs: only the last 2 weeks — drop older entries on update
-- Completed/archived projects: one line each, no sub-entries for their specs/sessions
-
-### Incremental Update (at wrap-up)
-
-Touch only entries for files created or modified this session.
-
-1. Read `Index/index.md`
-2. For each file created this session: add an entry in the right group
-3. For each file modified this session: update its summary/status if changed
-4. Remove any session/daily log entry older than 2 weeks
-5. Edit individual lines with find/replace — do **not** rewrite the whole file
-
-### Full Rebuild
-
-Run only when lint reports significant index drift, or on explicit request ("rebuild the index"). Regenerates the file from scratch.
-
-1. List all project folders (`files folder=` per top-level project)
-2. Read frontmatter from every overview, plan, and resource doc
-3. List recent session and daily logs (last 2 weeks)
-4. Generate the full index in the format above and write the complete file
-
-**First-time creation:**
-```bash
-obsidian vault="X" create path="Index/index.md" template="Index"
-# If no Index template exists, use Write with full frontmatter, then:
-# run the create recipe with sn_category=index
-```
-Then run the rebuild workflow to populate it.
 
 ## Project Lifecycle
 
@@ -403,57 +241,6 @@ obsidian vault="X" property:set name="project" value="<Project Name>" path="<...
 obsidian vault="X" property:set name="sn_project" value="<Project Name>" path="<...> Overview.md"
 ```
 
-## Lint
+## Vault Index and Lint
 
-A read-only audit of vault health. Scans, reports, asks which to fix — changes nothing until approved.
-
-**Trigger:** "lint the vault", "vault lint", "check vault health", or similar.
-
-### Checks
-
-| Check | What it flags |
-|-------|--------------|
-| **Missing index entries** | Files in the vault not listed in `Index/index.md` |
-| **Stale index entries** | Index entries pointing to files that no longer exist |
-| **Orphan pages** | Files with zero backlinks |
-| **Stale overviews** | Overview status claims that don't match actual project state |
-| **Unclosed plans** | All tasks checked off but `status` still `active` |
-| **Unclosed sessions** | `status: in-progress` on session logs from past days |
-| **Uncurated checkpoints** | `status: complete` session logs still carrying a `## Checkpoints` section — wrap-up step 2 was skipped |
-| **Missing frontmatter** | Required fields absent for the file's `type` |
-| **Broken wikilinks** | Links to files that don't exist |
-| **Missing required backlinks** | Daily logs without session links, sessions without plan links |
-
-### Workflow
-
-1. Run all checks, collecting issues into a grouped report
-2. Print the report to the conversation:
-   ```
-   ## Vault Lint Report
-
-   ### Missing Index Entries (3)
-   - Project/Design Specs/new-plan.md
-   - Resources/New Component.md
-   - Project/Session Logs/recent session.md
-
-   ### Unclosed Sessions (1)
-   - Project/Session Logs/old session.md — status: in-progress, date: 2026-04-25
-
-   ✅ No issues: orphan pages, broken wikilinks, missing frontmatter
-   ```
-3. Ask: "Want me to fix all, some, or none of these?"
-4. Fix only what the user approves:
-   - **Missing index entries** → add to index
-   - **Stale index entries** → remove from index
-   - **Unclosed sessions** → set `status: complete`
-   - **Uncurated checkpoints** → report only, and offer to run wrap-up step 2 on that log; consolidating blocks into a Summary is a judgement call, not a frontmatter fix, and deleting the section without doing it destroys the only record of those segments
-   - **Unclosed plans** → set `status: completed`
-   - **Missing frontmatter** → add required fields with sensible defaults
-   - **Stale overviews** → read current state, update the status line
-   - **Broken wikilinks / orphan pages / missing backlinks** → report only; the user decides intent
-
-### What lint does NOT do
-- Rewrite the index (that's Full Rebuild)
-- Modify file content beyond frontmatter fixes
-- Delete files
-- Make any change without asking
+`Index/index.md` is a flat catalog of every significant file with a one-line summary — a single-read overview of the vault. Its format, the incremental update (wrap-up step 5), the full rebuild ("rebuild the index"), and the read-only vault lint ("lint the vault") live in [INDEX.md](INDEX.md).

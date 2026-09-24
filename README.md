@@ -98,14 +98,14 @@ If the CLI is unavailable, the skill falls back to direct file operations (Read/
 
 The skill uses Obsidian templates for creating new files. Create these in your vault's `Templates/` folder:
 
-- **Session Log** — frontmatter: project, date, type, author, status
+- **Session Log** — frontmatter: project, date, type, author, status; body sections `## Summary`, `## Changes`, `## Open Issues`, `## Changed Files`, `## Resume pointer`, `## Session Notes`
 - **Daily Log** — frontmatter: date, type, author, projects
 - **Design Spec** — frontmatter: project, type, status, date, author
 - **Standup** — frontmatter: date, type
 - **Project Overview** — frontmatter: project, status, type
 - **Component Doc** — frontmatter: type, name
 
-See [SKILL.md](skills/obsession/SKILL.md) for complete frontmatter schemas and naming conventions.
+See [SCHEMAS.md](skills/obsession/SCHEMAS.md) for complete frontmatter schemas and [REFERENCE.md](skills/obsession/REFERENCE.md) for naming conventions.
 
 ## Optional: Sync Plugin Fields
 
