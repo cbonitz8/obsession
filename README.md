@@ -156,8 +156,12 @@ even when several projects (or several threads in one project) are in flight at 
 > `/checkpoint-resume k7f3`
 >
 > Skill reads the `_CHECKPOINTS.md` registry, loads that id's pointer, reconciles the fingerprint
-> against live state, and continues. Bare `/checkpoint-resume` (no id) lists the live checkpoints
+> against live state, and continues. Bare `/checkpoint-resume` (no id) lists the open checkpoints
 > and asks which — it never guesses by file mtime.
+>
+> A checkpoint is `live` (parked, waiting to be resumed) or `in-progress` (a session resumed it).
+> When the work is finished or dropped, its row and pointer file are deleted, so the registry only
+> ever lists open threads.
 
 **State vs. narrative.** A checkpoint writes two different things to two different places, because
 they age differently. *State* — the current update set, branch, NEXT action, frontier — goes only in

@@ -54,8 +54,12 @@ checkpoint_at: <YYYY-MM-DD HH:MM ±HHMM>  # when this pointer was written — IN
                                           # local timestamp compared to a UTC one is off by
                                           # hours and will misjudge staleness at the boundary.
 session_log: "[[<full session-log note title>]]"
-status: live | complete | stale           # live = work in flight; complete = resumed or nothing to
-                                          # resume; stale = abandoned, do not offer as resumable
+status: live | in-progress               # live = parked, waiting to be resumed; in-progress = a
+                                          # session resumed it and owns the thread. A finished or
+                                          # abandoned thread has no status: this file and its row
+                                          # are deleted (Index schema → Finishing a thread).
+resumed_at: <YYYY-MM-DD HH:MM ±HHMM>      # set on resume (in-progress only); removed on the next
+                                          # checkpoint, which flips the thread back to live
 # --- working-state fingerprint ---
 # Fill the block for each surface in play (step 1). Omit blocks for surfaces
 # that aren't — an all-n/a block is noise, and a MISSING block is a claim you
@@ -120,12 +124,27 @@ NEXT: <the single first action the resuming session should take>
 ```
 
 Newest row on top. One row per id — **upsert** (update the existing row when re-checkpointing
-that id; append a new row for a new id). Never delete rows. Status flips only on resume, or at
-`obsession` wrap-up when there is evidence the thread's work landed — never for inactivity.
+that id; append a new row for a new id). The registry lists **open threads only**: every row
+is either waiting to be resumed or being worked.
 
-`status` is `live` | `complete` | `stale`. Only `live` rows are offered by a bare
-`/checkpoint-resume`. `stale` exists so an abandoned thread can stop being offered without
-being falsely recorded as finished — see `checkpoint-resume` step 4.
+`status` is one of:
+- **`live`** — parked. The pointer is the current handoff, waiting for a session to resume it.
+  Written by every checkpoint.
+- **`in-progress`** — a session resumed it (`checkpoint-resume` step 4) and owns the thread. The
+  pointer's state is being superseded by that session's work, so it is a lead, not a handoff.
+  The next checkpoint of the same id flips it back to `live`.
+
+A parked thread is normal. Most rows wait on a human decision for days. Time since
+`checkpoint_at` measures the human's queue, not abandonment, so status never changes for
+inactivity, a closed pane or a shrinking fleet.
+
+### Finishing a thread
+
+A thread leaves the registry only when it is **finished** (its NEXT is done and verified against
+live state; anything left is a human act tracked in the session log's Open Issues) or
+**abandoned** (the user drops it). Either way, with the user's OK, **delete its row and its
+`_RESUME-<id>.md` file**. The thread's story stays in its session log, so nothing is lost. Ask on
+evidence only, never from silence. No evidence either way? The row stays.
 
 ## Checkpoint (before `/clear`)
 
@@ -237,8 +256,9 @@ can continue without re-deriving anything.
    under the existing heading with Read + Edit rather than appending a second `## Checkpoints`.
 
 6. **Write the per-id pointer** `<project>/Session Logs/_RESUME-<id>.md` (overwrite if same id)
-   with the step-1 fingerprint and the pointer block. Set `status: live` if work is in flight,
-   `status: complete` only if there is genuinely nothing to resume.
+   with the step-1 fingerprint and the pointer block, `status: live`, and no `resumed_at`. This is
+   what returns an `in-progress` thread to `live`. Nothing left to resume? Then the thread is
+   finished: skip the pointer and follow *Finishing a thread* instead.
 7. **Upsert the index row** in `<vault-root>/_CHECKPOINTS.md` (create the file with the header +
    table if missing). Newest on top.
 8. **Leave Summary/Changes for wrap-up.** Step 5's block is this segment's narrative record —
@@ -258,7 +278,7 @@ not to save effort. Each would be actively wrong:
 - **Daily log** — a *verified*, cross-project roll-up written once at wrap-up, after the
   verification pass. A mid-session checkpoint has nothing verified in it yet; appending would inject
   in-flight state into the file other projects read for status.
-- **Any checkpoint can end `stale`.** Work gets abandoned. Auto-appending publishes work that never
+- **Any checkpoint can end abandoned.** Work gets dropped. Auto-appending publishes work that never
   happened into the files a reader trusts most, and no later step retracts it. The session log
   tolerates this because wrap-up curates it; the daily log has no such pass.
 - **Standup** — curated and team-facing, sourced deliberately from finished session logs. It is not
