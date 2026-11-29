@@ -22,8 +22,8 @@ no longer affected by something they were.**
 Note worthy is the one override: something the manager would be embarrassed to hear from
 someone else first earns a line even when nothing changed for a user.
 
-Everything else — our chores, our progress, our effort — has no line. This is the rule the
-draft will fight you on; see Common failures.
+Everything else — our chores, our progress, our effort — has no line. Drafts fight this rule;
+see Common failures.
 
 ## What each line IS
 
@@ -78,7 +78,7 @@ Read, in this order:
    actually happened. Session logs count even when the standup missed them.
 3. Last week's `Weekly Updates/` note — for follow-through.
 
-Team = Bear Hands: Caleb, Kelly, Bill, Zane.
+Team = Bear Hands: Caleb, Kelly, Bill.
 
 **Verify every production claim against its session log before printing anything.**
 Standups are written for us and overstate maturity: "promoted" in a standup routinely means
@@ -110,9 +110,9 @@ every week trains the reader to skim the section it's in.
 1. The update, in chat, ready to send.
 2. **A cut list** — what was left out and why, in one line each. This is where the judgment
    is visible and where the user catches a wrong cut.
-3. The note written to `Weekly Updates/YYYY-MM-DD.md` with the full frontmatter from the
-   `obsession` skill's SCHEMAS.md → Weekly Update. There is no vault template, so create it with
-   Write (full frontmatter + body), not `create template=`.
+3. The note written to `Weekly Updates/YYYY-MM-DD.md` with Write (no template; not
+   `create template=`): full frontmatter from the `obsession` skill's SCHEMAS.md → Weekly Update,
+   plus body.
 
 If `focus:` wasn't supplied, ask once — one question, then proceed. Never store the focus;
 leadership priorities drift and a stale note silently weights the wrong section for weeks.

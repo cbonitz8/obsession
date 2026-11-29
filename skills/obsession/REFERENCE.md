@@ -1,7 +1,5 @@
 # Vault Reference
 
-Structure, naming, tags, and linking rules. Consult when creating or placing files, or resolving where something lives.
-
 ## Vault Structure
 
 Read the vault path from the project's CLAUDE.md or memory. Expected layout:
@@ -24,6 +22,8 @@ Read the vault path from the project's CLAUDE.md or memory. Expected layout:
   Resources/                      # Reusable component docs
     Component Name.md
   Templates/                      # Obsidian templates
+  Weekly Updates/                 # weekly-update skill output
+  _CHECKPOINTS.md                 # checkpoint registry (checkpoint skill)
   Project Overviews/
     ✍️ Dashboard.md               # Rolling dashboard with dataview queries
 ```
@@ -70,7 +70,7 @@ Tags mark **action items** on task checkboxes. Keep the set small — every tag 
 
 ## Backlinks
 
-An AI scanning the vault traces relationships through backlinks. Use `[[wikilinks]]` wherever you name something that exists in the vault — more connections, faster context.
+Agents trace relationships through backlinks. Use `[[wikilinks]]` wherever you name something that exists in the vault.
 
 Discover what links to a file: `obsidian vault="X" backlinks path="<path>"`
 
@@ -88,4 +88,4 @@ Discover what links to a file: `obsidian vault="X" backlinks path="<path>"`
 - Related sessions: `[[API Project/Session Logs/Auth refactor + tests|yesterday's session]]`
 - Other projects' plans that informed a decision
 
-Overviews link to related projects and the technical reference in the Ecosystem section. Overviews do not maintain a Plans table — plans surface via backlinks.
+Overviews keep no Plans table — plans surface via backlinks.

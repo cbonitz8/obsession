@@ -4,7 +4,7 @@ Index format, incremental update, full rebuild, and the read-only vault lint. Us
 
 ## Vault Index
 
-`Index/index.md` is a flat catalog of every significant file with a one-line summary — a single-read overview of the vault that saves the LLM from scanning every folder.
+`Index/index.md` is a flat catalog of every significant file with a one-line summary — one read instead of scanning every folder.
 
 ### Format
 
@@ -16,6 +16,9 @@ Entries grouped by type, one line each: wikilink + summary + status. Active item
 
 ## Active Areas
 - [[Area/Project Overviews/Area Overview|Area Name]] — One-line description
+
+## Technical References
+- [[Project/Design Specs/project-technical-reference|project-technical-reference]] — One-line scope
 
 ## Active Design Specs
 - [[Project/Design Specs/plan-name|plan-name]] — One-line purpose (status)
@@ -56,13 +59,8 @@ Run only when lint reports significant index drift, or on explicit request ("reb
 3. List recent session and daily logs (last 2 weeks)
 4. Generate the full index in the format above and write the complete file
 
-**First-time creation:**
-```bash
-obsidian vault="X" create path="Index/index.md" template="Index"
-# If no Index template exists, use Write with full frontmatter, then:
-# run the create recipe with sn_category=index
-```
-Then run the rebuild workflow to populate it.
+**First-time creation:** `create path="Index/index.md" template="Index"` then the create recipe with `sn_category=index`; with no Index template, Write it with the full frontmatter from [SCHEMAS.md](SCHEMAS.md) → Index. Then run the rebuild to populate it.
+
 ## Lint
 
 A read-only audit of vault health. Scans, reports, asks which to fix — changes nothing until approved.

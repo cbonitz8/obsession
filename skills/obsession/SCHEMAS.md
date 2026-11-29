@@ -1,6 +1,6 @@
 # Frontmatter Schemas
 
-Every file carries standardized YAML frontmatter. These are the **schema** — tooling and Dataview queries depend on them. Always include all required fields for the file's `type`.
+Every file carries standardized YAML frontmatter; tooling and Dataview queries depend on it. Always include all required fields for the file's `type`.
 
 ## Sync fields (optional — only with a sync plugin like Snobby)
 
@@ -12,13 +12,13 @@ Every file carries standardized YAML frontmatter. These are the **schema** — t
 
 ### Category reference
 
-The `sn_category` values below are built-in defaults; new ones may be added in ServiceNow at any time. To discover all available categories, read the sync plugin's settings:
+The `sn_category` values below are defaults; new ones may be added in ServiceNow at any time. To list the mapped categories, read the sync plugin's settings:
 
 ```bash
 cat "<vault>/.obsidian/plugins/snobby/data.json" | grep -A 50 '"categories"'
 ```
 
-The `categories` object maps SN values (e.g., `story_time`) to folder names (e.g., `"Story Time"`). Use the SN value for `sn_category`. If a needed category isn't mapped, the plugin auto-derives the folder name from the value.
+`settings.folderMapping.categories` maps each SN value to a folder: a name string (`"session_log": "Session Logs"`) or a `{root, subfolders, topLevel}` object (`"daily_log": {"root": "Daily Logs", …}`). Use the SN value for `sn_category`. If a needed category isn't mapped, the plugin auto-derives the folder name from the value.
 
 ## Session Log
 
@@ -27,7 +27,7 @@ The `categories` object maps SN values (e.g., `story_time`) to folder names (e.g
 project: "Project Name"         # required — must match overview's project name exactly
 date: YYYY-MM-DD                # required
 type: session                   # required — literal "session"
-author: <identifier>            # required — consistent per person (e.g., "alice", "bob")
+author: <author>                # required — first name, per SKILL.md → Author Detection
 status: in-progress|complete    # required — set to "complete" at wrap-up
 plan: "[[path/to/plan]]"        # optional — link to plan being executed
 tags: []                        # optional — action tags (see REFERENCE.md → Tags)
@@ -43,11 +43,11 @@ sn_synced: false
 ---
 ```
 
-- Fill the template's sections in place (see SKILL.md → Writing to session logs); Open Issues and Changed Files can be kept current during the session, Summary and Changes are written at wrap-up
+- Body sections: `## Summary`, `## Changes`, `## Open Issues`, `## Changed Files`, `## Resume pointer`, `## Session Notes`. Fill them in place (SKILL.md → Writing to session logs). Open Issues and Changed Files can be kept current during the session; Summary and Changes are written at wrap-up
 - Tag post-deploy actions with `#post-deploy` immediately
-- Include changed files at end of session
-- Set `status: complete` during the wrap-up checklist
-- Body sections: `## Summary`, `## Changes`, `## Open Issues`, `## Changed Files`, `## Resume pointer`, `## Session Notes`. `## Checkpoints` is **transient**, not part of the template and not part of a finished log — the `checkpoint` skill appends a dated block there per segment, and wrap-up consolidates them into Summary/Changes and deletes the section. A completed log (`status: complete`) still carrying one means curation was skipped. The **Resume pointer** is the post-`/clear` handoff — machine-crisp state for a fresh session to continue from: current update set/branch/working state, what landed and where, the single NEXT action, the frontier, and any pending verification.
+- Set `status: complete` during wrap-up
+- `## Checkpoints` is **transient** — not in the template, not in a finished log. The `checkpoint` skill appends a dated block per segment; wrap-up consolidates them into Summary/Changes and deletes the section. A `status: complete` log still carrying one means curation was skipped
+- The **Resume pointer** is the post-`/clear` handoff: current update set/branch/working state, what landed and where, the single NEXT action, the frontier, pending verification
 
 ## Daily Log
 
@@ -55,7 +55,7 @@ sn_synced: false
 ---
 date: YYYY-MM-DD                # required
 type: daily-log                 # required — literal "daily-log"
-author: <identifier>            # required
+author: <author>                # required
 projects:                       # required — list of projects touched
   - "Project Name"
 sn_category: daily_log
@@ -78,7 +78,7 @@ project: "Project Name"         # required
 type: plan                      # required — literal "plan"
 status: active|completed|superseded  # required
 date: YYYY-MM-DD                # required — creation date
-author: <identifier>            # required
+author: <author>                # required
 qa: true                        # optional — set on QA testing guides/checklists
 superseded_by: "[[link]]"       # required if status: superseded
 sn_category: design_spec
@@ -157,7 +157,7 @@ sn_synced: false
 ---
 date: YYYY-MM-DD                # required — the window's end date
 type: weekly-update             # required — literal "weekly-update"
-author: <identifier>            # required
+author: <author>                # required
 sn_category: weekly_update
 sn_project: ""
 sn_tags: ""
@@ -166,7 +166,7 @@ sn_synced: false
 ```
 
 - One file per week: `Weekly Updates/YYYY-MM-DD.md`, written by the `weekly-update` skill
-- No vault template exists — create it with Write, full frontmatter plus body
+- No template — create it with Write, full frontmatter plus body
 
 ## Index
 

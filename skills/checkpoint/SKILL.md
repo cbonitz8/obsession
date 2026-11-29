@@ -5,21 +5,19 @@ description: "Use to checkpoint work before clearing context. Trigger on /obsess
 
 # checkpoint
 
-Bridges the **update session log → `/clear` → resume** loop. This skill is the checkpoint
-direction; the resume direction is the `checkpoint-resume` skill, which reconciles against the
-schema and capture table defined here.
+Bridges the **update session log → `/clear` → resume** loop. This skill checkpoints;
+`checkpoint-resume` resumes, reconciling against the schema and capture table defined here.
 
-The `/clear` itself is a harness command only the human runs — this skill CANNOT clear
-its own context. So a checkpoint ends by telling the user it's safe to clear.
+Only the human can run `/clear` — this skill CANNOT clear its own context. A checkpoint ends by
+telling the user it's safe to clear.
 
 ## Why ids
 
-Several threads can be live at once, across projects and within one project. Every checkpoint
-is therefore **addressable by a short id**, registered in a **vault-wide index**, and gets its
-**own pointer file** that no other thread overwrites. Picking a pointer by recency resumes the
-wrong project's thread, and a shared per-project file lets a second thread destroy the first's
-pointer — so resume by id lands on the exact thread, and resume without an id lists the live
-ones and asks.
+Several threads can be live at once, across and within projects. So every checkpoint is
+**addressable by a short id**, registered in a **vault-wide index**, and gets its **own pointer
+file** no other thread overwrites. Picking by recency resumes the wrong project's thread; a shared
+per-project file lets a second thread destroy the first's pointer. Resume by id lands on the exact
+thread; resume without an id lists the open ones and asks.
 
 ## The two artifacts
 
@@ -120,7 +118,7 @@ NEXT: <the single first action the resuming session should take>
 
 | id | checkpoint_at | status | project | session_log | pointer |
 |----|---------------|--------|---------|-------------|---------|
-| k7f3 | 2026-08-04 15:30 | live | EIS 2.0 | [[sync orchestrator engine + employee specs]] | EIS 2.0/Session Logs/_RESUME-k7f3.md |
+| k7f3 | 2026-08-04 15:30 -0500 | live | EIS 2.0 | [[sync orchestrator engine + employee specs]] | EIS 2.0/Session Logs/_RESUME-k7f3.md |
 ```
 
 Newest row on top. One row per id — **upsert** (update the existing row when re-checkpointing
@@ -159,10 +157,9 @@ can continue without re-deriving anything.
    Running the other paradigm's commands produces a screen of errors and teaches you nothing.
 
    **Two surfaces in one session is normal — run both rows and record both.** A finding on one
-   surface is never a reason to skip the other; the ServiceNow rows below carry more prose only
-   because they have more failure modes, not because they matter more. (If the two surfaces are
-   genuinely unrelated workstreams that merely overlapped in time, that is two threads — give
-   them two ids and two pointers.)
+   surface is never a reason to skip the other; the ServiceNow rows carry more prose only because
+   they have more failure modes. (Two unrelated workstreams that merely overlapped in time are two
+   threads — two ids, two pointers.)
 
    | Surface | Capture with | Fills |
    |---|---|---|
@@ -204,8 +201,7 @@ can continue without re-deriving anything.
 2. **Determine the id.** Reuse the id this session was resumed from, if any; otherwise mint a
    new 4-char id and confirm it's absent from `_CHECKPOINTS.md`.
 3. **Ensure a session log exists** for the work in play. If none for today, create one via
-   the `obsession` skill (invoke it — don't hand-roll frontmatter). If one
-   exists, use it.
+   the `obsession` skill (invoke it — don't hand-roll frontmatter).
 4. **Fill the `## Resume pointer` section** of that log. Machine-crisp, not prose; verify each
    line against the state captured in step 1, don't write what you *hoped* happened:
    - **Working state** — whatever step 1's surface table filled, in prose. For SN: instance,
@@ -295,8 +291,7 @@ as the single definition both directions use.
 
 ## Notes
 
-- This skill is the *discipline*; `obsession` does the log file I/O (templates,
-  frontmatter, daily log, standup, index). The per-id pointer and the `_CHECKPOINTS.md` index
-  are owned by THIS skill — write them directly.
-- `/clear` discards the conversation entirely; the written pointer is the only handoff that
-  survives it. The fingerprint is what keeps it honest across time.
+- `obsession` does the log file I/O (templates, frontmatter, daily log, standup, index). The
+  per-id pointer and `_CHECKPOINTS.md` are owned by THIS skill — write them directly.
+- `/clear` discards the conversation; the pointer is the only handoff that survives it, and the
+  fingerprint keeps it honest across time.

@@ -1,6 +1,6 @@
 # Standup notes
 
-The wrap-up step that writes standups (SKILL.md → Wrapping Up → step 4). Uses the CLI conventions and the create recipe from [SKILL.md](SKILL.md) and the Standup schema from [SCHEMAS.md](SCHEMAS.md).
+Wrap-up step 4. Uses the CLI conventions and create recipe from [SKILL.md](SKILL.md) and the Standup schema from [SCHEMAS.md](SCHEMAS.md).
 
 **Compute the standup date FIRST, before any file operation.** The standup file is dated for the meeting day = the **next business day after the work being recapped**.
 
@@ -10,7 +10,7 @@ The wrap-up step that writes standups (SKILL.md → Wrapping Up → step 4). Use
 - If unsure whether a date is a holiday, ask the user before creating the file
 - Use the computed `<standup_date>` as `YYYY-MM-DD` in every command below
 
-- [ ] **Rule out an existing standup before creating** — one file per day is shared by the whole team, so a duplicate is easy to make when your local vault is behind the server. Resolve in order:
+- [ ] **Rule out an existing standup before creating** — one file per day is shared by the team, and a duplicate is easy to make when your local vault is behind the server. Resolve in order:
 
   1. **Local check** — is the file already in the vault?
      ```bash
@@ -19,7 +19,7 @@ The wrap-up step that writes standups (SKILL.md → Wrapping Up → step 4). Use
      ```
      Found → skip creation, go to the per-author step.
 
-  2. **Not local → query the sync backend directly (authoritative).** If the vault syncs to a backend an available MCP can query (e.g. a ServiceNow MCP fronting the sync plugin's table), query it for a standup dated `<standup_date>` — this settles existence without a manual sync round-trip. Connection details (instance, table, field names) live in your environment config (CLAUDE.md), not here.
+  2. **Not local → query the sync backend (authoritative).** If an available MCP can query the sync plugin's backend (e.g. a ServiceNow MCP), query it for a standup dated `<standup_date>`. Instance, table and field names live in your environment config (CLAUDE.md), not here.
      - **Exists on server** → a teammate made it and you haven't pulled it. Tell the user who and when (from updated-by / updated-on), ask them to **sync the plugin to pull it down**, then continue to the per-author step so the plugin's merge reconciles your section. **STOP until the user confirms the sync.**
      - **Not on server** → safe to create (below).
 

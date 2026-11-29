@@ -88,6 +88,9 @@ If the CLI is unavailable, the skill falls back to direct file operations (Read/
   Resources/
     <Component Name>.md
   Templates/
+  Weekly Updates/
+    YYYY-MM-DD.md
+  _CHECKPOINTS.md
 ```
 
 - Projects are **top-level folders**

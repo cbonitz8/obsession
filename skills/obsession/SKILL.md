@@ -7,35 +7,35 @@ description: Use when starting a work session (to load recent project context), 
 
 Track work sessions, daily progress, and standup notes in an Obsidian vault.
 
-Reference lives in five disclosed files, loaded on demand:
-- **[SCHEMAS.md](SCHEMAS.md)** — frontmatter schema for every file type. Read before creating or editing a file's frontmatter.
-- **[REFERENCE.md](REFERENCE.md)** — vault structure, naming conventions, tags, backlink rules. Read when placing a new file or wiring links.
-- **[STANDUP.md](STANDUP.md)** — standup date arithmetic, the existence check, section ownership, and the headline+evidence format. Read at wrap-up step 4 or whenever writing a standup.
-- **[INDEX.md](INDEX.md)** — vault index format, incremental update, full rebuild, and vault lint. Read at wrap-up step 5, on "rebuild the index", or on "lint the vault".
+Reference files, loaded on demand:
+- **[SCHEMAS.md](SCHEMAS.md)** — frontmatter schema per file type. Read before creating or editing frontmatter.
+- **[REFERENCE.md](REFERENCE.md)** — vault structure, naming, tags, backlinks. Read when placing a file or wiring links.
+- **[STANDUP.md](STANDUP.md)** — standup date, existence check, section ownership, headline+evidence format. Read at wrap-up step 4 or whenever writing a standup.
+- **[INDEX.md](INDEX.md)** — index format, incremental update, full rebuild, vault lint. Read at wrap-up step 5, on "rebuild the index", or on "lint the vault".
 - **[FALLBACK.md](FALLBACK.md)** — built-in-tool equivalents for every CLI command. Read only when the CLI is unavailable.
 
 ## CLI Configuration
 
-This skill uses the **Obsidian CLI** (bundled with Obsidian 1.12+) as its primary interface.
+Primary interface: the **Obsidian CLI** (bundled with Obsidian 1.12+).
 
-- **CLI binary** — detect by platform:
+- **CLI binary** by platform:
   - **macOS:** `/Applications/Obsidian.app/Contents/MacOS/obsidian`
   - **Windows:** `%LOCALAPPDATA%\Obsidian\Obsidian.exe`
   - **Linux:** `obsidian` on PATH, else `/usr/bin/obsidian`, `/snap/bin/obsidian`
-  - If none found, try `obsidian` as a bare command
-- **Vault name / path** — read from CLAUDE.md → `Obsidian Vault Integration`
+  - None found: try bare `obsidian`
+- **Vault name / path** — from CLAUDE.md → `Obsidian Vault Integration`
 
-All commands use `vault="<name>"` (e.g., `vault="My Vault"`). If the CLI is unavailable (Obsidian not running, binary not found), switch to [FALLBACK.md](FALLBACK.md).
+Every command takes `vault="<name>"`. CLI unavailable (Obsidian not running, binary not found)? Switch to [FALLBACK.md](FALLBACK.md).
 
 ### Author Detection
 
-The current user's identity comes from the Snobby sync plugin. At session start, read:
+At session start, read the Snobby sync plugin's settings:
 
 ```bash
 cat "<vault_path>/.obsidian/plugins/snobby/data.json"
 ```
 
-Extract `settings.userDisplayName` and use the **first name only** (split on space, index 0) as `<author>` everywhere — session logs, daily logs, standup sections. Example: `"Caleb Bonitz"` → `Caleb`. If snobby settings are missing or empty, fall back to `$CLAUDE_AUTHOR`; if neither exists, prompt the user for their name before creating authored content.
+Use the **first name** of `settings.userDisplayName` (split on space, index 0) as `<author>` everywhere — session logs, daily logs, standup sections (`"Caleb Bonitz"` → `Caleb`). Missing or empty: fall back to `$CLAUDE_AUTHOR`; neither: ask the user before creating authored content.
 
 ### CLI Command Reference
 
@@ -61,7 +61,7 @@ obsidian vault="X" backlinks path="<path>"
 
 # Task management
 obsidian vault="X" tasks todo                          # all incomplete tasks
-obsidian vault="X" tasks todo path="<folder>"          # scoped to folder
+obsidian vault="X" tasks todo path="<file>"            # one file; path= rejects a folder
 obsidian vault="X" tasks todo verbose                  # grouped by file with line numbers
 obsidian vault="X" task done path="<path>" line=<n>    # check off a task
 
@@ -72,13 +72,13 @@ obsidian vault="X" delete path="<path>"
 
 **Notes:**
 - Quote values with spaces: `value="My Project"`
-- Use `\n` for newlines in `content=` values
-- `file=` resolves by name (like wikilinks); `path=` is exact relative path
-- **Mid-file edits** need Read + Edit tools (the CLI has no edit/replace command)
+- `\n` for newlines in `content=`
+- `file=` resolves by name (like wikilinks); `path=` is the exact relative path
+- **Mid-file edits** need Read + Edit (the CLI has no edit/replace command)
 
 ## The create recipe
 
-A file made with `create template=` inherits **all** of the template's frontmatter, including its sync identifiers (`sn_sys_id`, `sn_category: template`). Left as-is, the new file collides with the template's remote record and lands in the wrong folder on sync. So **immediately after every `create template=`**, reset the three sync fields:
+`create template=` copies **all** the template's frontmatter, including its sync identifiers (`sn_sys_id`, `sn_category: template`). Left as-is, the new file collides with the template's remote record and syncs into the wrong folder. So **immediately after every `create template=`**, reset the three sync fields:
 
 ```bash
 obsidian vault="X" property:set name="sn_sys_id" value="" path="<path>"
@@ -86,19 +86,18 @@ obsidian vault="X" property:set name="sn_synced" value="false" path="<path>"
 obsidian vault="X" property:set name="sn_category" value="<category>" path="<path>"
 ```
 
-Then set the file's own dynamic properties (`project`, `author`, `sn_project`, …) per its schema in [SCHEMAS.md](SCHEMAS.md). Wherever a step below says **run the create recipe with `sn_category=<x>`**, it means these three resets plus the type's dynamic properties. If the vault has no sync plugin, the resets are harmless no-ops — still run them.
+Then set the type's dynamic properties (`project`, `author`, `sn_project`, …) per [SCHEMAS.md](SCHEMAS.md). **"Run the create recipe with `sn_category=<x>`"** below means these three resets plus those properties. Without a sync plugin the resets are harmless no-ops — still run them.
 
-**Templates** live in `Templates/`: Session Log, Daily Log, Design Spec, Standup, Project Overview, Component Doc, Index. A template's `{{date}}` placeholder resolves automatically on `create`.
+**Templates** (in `Templates/`): Session Log, Daily Log, Design Spec, Standup, Project Overview, Component Doc. There is no Index or Weekly Update template; those are written with Write ([INDEX.md](INDEX.md), `weekly-update` skill). `{{date}}` resolves on `create`.
 
 ## Starting a Session
 
 **Checklist — run at session start:**
 
-- [ ] **Read the vault index** for a fast overview:
+- [ ] **Read the vault index** (skip if it doesn't exist yet; wrap-up creates it):
   ```bash
   obsidian vault="X" read path="Index/index.md"
   ```
-  If it doesn't exist yet, skip — you'll create it at wrap-up.
 
 - [ ] **Read the most recent daily log:**
   ```bash
@@ -106,7 +105,7 @@ Then set the file's own dynamic properties (`project`, `author`, `sn_project`, �
   obsidian vault="X" read path="Daily Logs/<most recent>.md"
   ```
 
-- [ ] **Read the latest session log's Resume pointer** for the project(s) you're continuing — it's the handoff from the last session (current update set/branch, what landed, the next action, frontier). Read it before exploring code, and verify its claims against real state before building on them. If `<vault-root>/_CHECKPOINTS.md` has a row for this thread, **that row and its per-id pointer are authoritative** — the log's copy can lag them by hours; resume through `/checkpoint-resume <id>` instead of reading the log's pointer as current:
+- [ ] **Read the latest session log's Resume pointer** for each project you're continuing — the last session's handoff (update set/branch, what landed, NEXT action, frontier). Read it before exploring code and verify its claims against real state. If `<vault-root>/_CHECKPOINTS.md` has a row for this thread, **that row and its per-id pointer are authoritative** (the log's copy can lag by hours): resume through `/checkpoint-resume <id>` instead.
   ```bash
   obsidian vault="X" files folder="<project>/Session Logs"
   obsidian vault="X" read path="<project>/Session Logs/<most recent>.md"
@@ -117,16 +116,16 @@ Then set the file's own dynamic properties (`project`, `author`, `sn_project`, �
   obsidian vault="X" read path="<project>/Project Overviews/<Project Name> Overview.md"
   ```
 
-- [ ] **Verify claims.** Cross-check the daily log's "Open Threads" and project status against the overview and actual code/instance state. Overviews and logs drift — a prior session may have finished work without updating the overview. Correct the overview (Read + Edit for mid-file changes) **before** reporting status to the user.
+- [ ] **Verify claims.** Cross-check the daily log's Open Threads and project status against the overview and actual code/instance state — a prior session may have finished work without updating the overview. Correct the overview (Read + Edit) **before** reporting status.
 
-- [ ] **Scan stale checkboxes** across all active project files, then check off anything already done and close finished plans:
+- [ ] **Scan stale checkboxes** across active project files; check off what's done and close finished plans:
   ```bash
   obsidian vault="X" tasks todo verbose
   obsidian vault="X" task done path="<path>" line=<n>
   obsidian vault="X" property:set name="status" value="completed" path="<path>"
   ```
 
-- [ ] **If a new day, create today's session log** (see [SCHEMAS.md](SCHEMAS.md) → Session Log):
+- [ ] **If a new day, create today's session log** ([SCHEMAS.md](SCHEMAS.md) → Session Log):
   ```bash
   obsidian vault="X" create path="<project>/Session Logs/<description>.md" template="Session Log"
   # run the create recipe with sn_category=session_log, then:
@@ -139,68 +138,59 @@ Then set the file's own dynamic properties (`project`, `author`, `sn_project`, �
 
 ## During a Session
 
-**Task tracking in plans:**
-- Plans carry a checkbox (`- [ ]`) per discrete step
-- Check off each step **immediately** after completing it — not at wrap-up:
-  ```bash
-  obsidian vault="X" task done path="<project>/Design Specs/<plan>.md" line=<n>
-  ```
-- When every step is done: `property:set name="status" value="completed"`
-- `#post-deploy` tasks stay open until confirmed on the target instance
-
-**Task tracking in session logs:**
-- Keep an **Open Issues** section with checkboxes for work identified but not finished
-- Check items off as they resolve, even across sessions — go back and close old ones
-
-**Writing to session logs.** Templates ship placeholder headers (`## Summary`, `## Changes`, …). The CLI has no find/replace, so fill a placeholder **in place with the Read + Edit tools** — replace `## Summary\n` with the header plus its content. Reserve the CLI's `append` for genuinely new sections not in the template (appending an existing header would duplicate it):
+**Plans:** one checkbox (`- [ ]`) per discrete step. Check each off **immediately** after doing it, not at wrap-up:
 ```bash
-# new sections only:
+obsidian vault="X" task done path="<project>/Design Specs/<plan>.md" line=<n>
+```
+All steps done → `property:set name="status" value="completed"`. `#post-deploy` tasks stay open until confirmed on the target instance.
+
+**Session logs:** keep an **Open Issues** section of checkboxes for work identified but not finished. Check items off as they resolve, including old ones from earlier sessions.
+
+**Writing to session logs.** Templates ship placeholder headers (`## Summary`, `## Changes`, …). Fill a placeholder **in place with Read + Edit** (replace `## Summary\n` with the header plus content). Use the CLI's `append` only for sections not in the template — appending an existing header duplicates it:
+```bash
 obsidian vault="X" append path="<session>.md" content="## <new heading>\n\n<content>"
 ```
-`## Checkpoints` is the one such section this plugin writes on its own — the `checkpoint` skill appends a dated block there per segment, and wrap-up consolidates them away (see Wrapping Up → step 2).
+`## Checkpoints` is the one such section this plugin writes itself: the `checkpoint` skill appends a dated block per segment, and wrap-up step 2 consolidates them away.
 
-**Filing valuable synthesis.** When a conversation produces reusable analysis — cross-project comparisons, architectural decisions, research findings — save it to the vault rather than let it die in chat. Use a Design Spec (`type: plan`) for project-specific analysis, a Resource (`type: component`) for cross-project knowledge. Ask first: "This analysis seems worth keeping — want me to save it to the vault?"
+**Filing synthesis.** Reusable analysis (cross-project comparisons, architectural decisions, research) belongs in the vault, not just chat: a Design Spec (`type: plan`) if project-specific, a Resource (`type: component`) if cross-project. Ask first: "This analysis seems worth keeping — want me to save it to the vault?"
 
-**Keeping the overview current.** After finishing a feature or phase, update the Status section immediately (Read + Edit) while context is fresh — don't defer to wrap-up. Status is a single scannable sentence. Keep overviews to what/how/ecosystem; field tables, API lists, and implementation detail go in the technical reference doc (see [SCHEMAS.md](SCHEMAS.md) → Project Overview).
+**Keeping the overview current.** After finishing a feature or phase, update the Status section immediately (Read + Edit), not at wrap-up. Status is one scannable sentence. Overviews hold what/how/ecosystem only; field tables, API lists and implementation detail go in the technical reference doc ([SCHEMAS.md](SCHEMAS.md) → Project Overview).
 
 ## Wrapping Up
 
-**Checklist — run at session end, in order.** Order matters: the daily log (3) and standup (4) roll up from the session log curated in step 2, so a step run early reads unvetted state.
+**Run at session end, in order.** The daily log (3) and standup (4) roll up from the session log curated in step 2; run early, they read unvetted state.
 
 ### 1. Verify completed work
 - [ ] Re-read every overview you touched this session
-- [ ] Confirm status lines match what was actually accomplished, not what was planned
-- [ ] Check off stale checkboxes across all active projects (`tasks todo verbose`); set plan `status: completed` when all steps are done
-- [ ] Catch stale claims: "needs testing" when tests passed, "in progress" when done, phases listed as upcoming that are finished
-- [ ] **Boarded features current?** If this session changed ticket status or gates for a feature
-  that has a progress board (`<project>/Boards/<feature-slug>.html`) and the board wasn't
-  refreshed in-turn, refresh it now per snkit's `sn-board` skill (skip silently if snkit isn't
-  installed or the feature has no board)
+- [ ] Status lines match what was accomplished, not what was planned
+- [ ] Check off stale checkboxes across active projects (`tasks todo verbose`); set plan `status: completed` when all steps are done
+- [ ] Catch stale claims: "needs testing" when tests passed, "in progress" when done, finished phases listed as upcoming
+- [ ] **Boarded features current?** If this session changed ticket status or gates for a feature with a progress board (`<project>/Boards/<feature-slug>.html`) and the board wasn't refreshed in-turn, refresh it per snkit's `sn-board` skill (skip silently if snkit isn't installed or the feature has no board)
 
 ### 2. Session log — **curate, don't compose**
 
-If the session checkpointed, the log already carries a `## Checkpoints` section: one dated block per segment, holding what landed while it was still fresh. Those blocks are your source material, not scenery. After three `/clear`s the agent writing this log remembers only the last segment — the blocks are the only record of the rest, so Summary and Changes get **consolidated from them**, not recalled.
+If the session checkpointed, the log has a `## Checkpoints` section: one dated block per segment, written while fresh. After three `/clear`s the agent writing this log remembers only the last segment, so Summary and Changes are **consolidated from the blocks**, not recalled.
 
-- [ ] **Consolidate `## Checkpoints` into Summary and Changes, then delete the section.** Group by outcome, not by checkpoint — three blocks describing one feature collapse into one Summary line. Anything still unfinished folds into Open Issues.
-- [ ] **This step is mandatory, and it is not done until `## Checkpoints` is gone.** Skip it and the log degrades into a pile of dated deltas under an empty Summary — strictly worse than composing from memory, because it *looks* written. Done means: Summary reads as one session's story, every block's content is accounted for somewhere in the log, and the section no longer exists.
-- [ ] Session never checkpointed (no `## Checkpoints` section)? Compose Summary and Changes directly from the session's work.
-- [ ] Fill each placeholder section — Summary, Changes, Open Issues, Changed Files, **Resume pointer** — **in place with the Read + Edit tools** (the CLI has no find/replace; `append` would duplicate the existing headers). Replace `## Summary\n` with the header plus its content, and so on for each.
-- [ ] **The Resume pointer is the handoff.** Fill it machine-crisp so a fresh session (after `/clear`, zero memory of this conversation) can continue without re-deriving: current update set/branch/working state, what landed and where, the single NEXT action, the frontier, and any pending verification (human test, review, deploy). Verify each line against real state — don't write what you hoped happened. (See the `checkpoint` skill for the same discipline as a standalone trigger.) It is a **convenience copy**: if the thread was checkpointed, `_CHECKPOINTS.md` and the per-id pointer are authoritative and win any disagreement.
-- [ ] **Settle every checkpoint id this session touched.** Each ends the session `live` (re-checkpointed via the `checkpoint` skill) or removed. Remove a thread only on evidence that it is finished (its NEXT is done and verified against live state, nothing left but human acts tracked in Open Issues) or that the user dropped it: ask, then delete its `_CHECKPOINTS.md` row and its `_RESUME-<id>.md` (`checkpoint` skill → *Finishing a thread*). A parked thread is normal and stays `live`.
+- [ ] **Consolidate `## Checkpoints` into Summary and Changes, then delete the section.** Group by outcome, not by checkpoint — three blocks about one feature become one Summary line. Unfinished items fold into Open Issues.
+- [ ] **Mandatory; not done until `## Checkpoints` is gone.** Skipped, the log is a pile of dated deltas under an empty Summary — worse than composing from memory, because it *looks* written. Done means: Summary reads as one session's story, every block's content is accounted for, and the section no longer exists.
+- [ ] No `## Checkpoints` section? Compose Summary and Changes directly from the session's work.
+- [ ] Fill each placeholder — Summary, Changes, Open Issues, Changed Files, **Resume pointer** — in place with Read + Edit (see *Writing to session logs*).
+- [ ] **The Resume pointer is the handoff.** Machine-crisp, so a fresh session with zero memory can continue: current update set/branch/working state, what landed and where, the single NEXT action, the frontier, pending verification (human test, review, deploy). Verify each line against real state, not hope (same discipline as the `checkpoint` skill). It is a **convenience copy**: if the thread was checkpointed, `_CHECKPOINTS.md` and the per-id pointer win any disagreement.
+- [ ] **Settle every checkpoint id this session touched.** Each ends `live` (re-checkpointed via `checkpoint`) or removed. Remove only on evidence it is finished (NEXT done and verified against live state; only human acts left, tracked in Open Issues) or that the user dropped it: ask, then delete its `_CHECKPOINTS.md` row and `_RESUME-<id>.md` (`checkpoint` skill → *Finishing a thread*). A parked thread is normal and stays `live`.
 - [ ] Set status complete: `obsidian vault="X" property:set name="status" value="complete" path="<session>"`
 
 ### 3. Daily log
 
-Runs **after** step 2's curation, never alongside it. Roll up from the curated Summary; never from raw `## Checkpoints` blocks, which are unverified in-flight deltas that step 1 has not vetted. The daily log is where a checkpoint's mid-session state would do the most damage — other projects read it for status.
+Runs **after** step 2. Roll up from the curated Summary, never from raw `## Checkpoints` blocks — those are unvetted in-flight deltas, and other projects read the daily log for status.
 
-- [ ] Create from template (see [SCHEMAS.md](SCHEMAS.md) → Daily Log):
+- [ ] Create from template ([SCHEMAS.md](SCHEMAS.md) → Daily Log):
   ```bash
   obsidian vault="X" create path="Daily Logs/<brief description>.md" template="Daily Log"
   # run the create recipe with sn_category=daily_log, then:
   obsidian vault="X" property:set name="author" value="<author>" path="Daily Logs/<name>.md"
   obsidian vault="X" property:set name="projects" value="Project1,Project2" type=list path="Daily Logs/<name>.md"
   ```
-- [ ] Append session links and **freshly verified** per-project state (not copied from a prior daily log):
+- [ ] Add session links and **freshly verified** per-project state (not copied from a prior daily log):
   ```bash
   obsidian vault="X" append path="Daily Logs/<name>.md" content="## Sessions\n\n- [[<project>/Session Logs/<session>|description]]\n\n## Projects Active\n\n### [[<project>/Project Overviews/<Name> Overview|Project Name]]\n<verified current state>\n\n## Open Threads / Next Steps\n\n- <what the next session picks up>"
   ```
@@ -210,15 +200,14 @@ Runs **after** step 2's curation, never alongside it. Roll up from the curated S
 - [ ] Write or extend your `### <author>` section per [STANDUP.md](STANDUP.md): compute the meeting date first, rule out an existing file (local → sync backend → ask), then add to your one section without touching anyone else's. Source headlines from step 2's curated Summary.
 
 ### 5. Update the vault index
-- [ ] Follow the **Incremental Update** workflow in [INDEX.md](INDEX.md)
+- [ ] Follow **Incremental Update** in [INDEX.md](INDEX.md)
 
 ### 6. Archive handling
-Archived status is frontmatter, not a folder move:
+Archived is frontmatter, not a folder move (the sync plugin handles archive status if configured):
 ```bash
 obsidian vault="X" property:set name="sn_tags" value="archived" path="<path>"
 obsidian vault="X" property:set name="status" value="completed" path="<path>"
 ```
-The sync plugin handles archive status if configured.
 
 ### 7. Post-session verification
 - [ ] Backlinks in active files point to correct paths
@@ -229,8 +218,8 @@ The sync plugin handles archive status if configured.
 
 | Event | Action |
 |-------|--------|
-| New project | Create overview from template, run the create recipe, then set `project` + `sn_project` (below) |
-| New area | Same as a new project but set `type: area` — areas are ongoing, never "complete" |
+| New project | Create overview from template, run the create recipe, set `project` + `sn_project` (below) |
+| New area | Same, but `type: area` — areas are ongoing, never "complete" |
 | Project completes | `property:set status=complete` + `property:set sn_tags=complete` |
 | New/modified component | Update `Resources/<name>.md` |
 
@@ -243,4 +232,4 @@ obsidian vault="X" property:set name="sn_project" value="<Project Name>" path="<
 
 ## Vault Index and Lint
 
-`Index/index.md` is a flat catalog of every significant file with a one-line summary — a single-read overview of the vault. Its format, the incremental update (wrap-up step 5), the full rebuild ("rebuild the index"), and the read-only vault lint ("lint the vault") live in [INDEX.md](INDEX.md).
+`Index/index.md` is a flat catalog of every significant file with a one-line summary. Format, incremental update (wrap-up step 5), full rebuild ("rebuild the index") and read-only lint ("lint the vault") live in [INDEX.md](INDEX.md).

@@ -1,6 +1,6 @@
 # Fallback Mode: CLI Unavailable
 
-Reach for this only when Obsidian isn't running or the CLI binary can't be found. Map each CLI operation to built-in tools:
+Use only when Obsidian isn't running or the CLI binary can't be found.
 
 | CLI operation | Fallback |
 |---------------|----------|
@@ -15,4 +15,4 @@ Reach for this only when Obsidian isn't running or the CLI binary can't be found
 | `backlinks` | Grep for `[[filename` across vault files |
 | `move` | Bash `mv` (won't auto-update wikilinks) |
 
-All frontmatter schemas (SCHEMAS.md), naming conventions, and structural rules (REFERENCE.md) still apply regardless of mode.
+SCHEMAS.md and REFERENCE.md still apply.

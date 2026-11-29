@@ -5,12 +5,10 @@ description: Resume work from a specific checkpoint id, deterministically. Trigg
 
 # checkpoint-resume
 
-Resume work from a checkpoint id. Takes an optional **4-char checkpoint id** and resumes that
-exact thread.
+Takes an optional **4-char checkpoint id** and resumes that exact thread.
 
-The pointer schema and the per-surface capture table this skill reconciles against are defined
-once, in the **`checkpoint`** skill (*Per-id pointer schema* and *Checkpoint* step 1). Read those
-when reconciling; the resume procedure itself lives here.
+The pointer schema and per-surface capture table are defined once, in the **`checkpoint`** skill
+(*Per-id pointer schema* and *Checkpoint* step 1). Read those when reconciling.
 
 ## Resume (after `/clear`, fresh session)
 
@@ -41,7 +39,7 @@ straight to it. **Without an id** — list and ask; never guess by mtime.
    | Someone else advanced the work | `HEAD` advanced | a **`records_in_flight`** record's `sys_updated_on` is **later than `checkpoint_at`** (normalise the clocks first — one is instance time, the other carries an offset). `staged_but_inert` records do **not** arm this signal |
    | More landed than the pointer knows | ahead-count grew | the set holds `sys_update_xml` rows the pointer doesn't account for |
    | Uncommitted work changed | dirty when it claimed clean, **or a different set of `git_dirty_files`** | `sndeck status` shows unpushed edits the pointer didn't record |
-   | The target is gone or closed | branch deleted or merged | **`update_set_state` is now `Complete` or `Ignored` — you cannot push to it** |
+   | The target is gone or closed | branch deleted or merged | **`update_set_state` is now `complete` or `ignore` — you cannot push to it** |
    | You're aimed somewhere else entirely | different branch | **`instance` differs from the pointer's** |
    | Your local working copy is gone | worktree/checkout deleted | pointer recorded staged records, but `sndeck status` now shows **none** — the scratch was pruned and **unpushed local work is destroyed**. (Pointer recorded `sndeck_staged: none` and there is still none? Nothing was lost — not a signal.) |
 
@@ -66,10 +64,10 @@ straight to it. **Without an id** — list and ask; never guess by mtime.
 
    The distinction that matters, because these look identical at a glance:
    - **Your pointer moved → re-hydrate (step 3).** The current update set differs from the
-     pointer's, but that set is still `In progress` and nothing else changed. This is *routine* —
+     pointer's, but that set is still `in progress` and nothing else changed. This is *routine* —
      the sndeck current-set pointer is **per-user and shared across sessions**, so it drifts on its
      own. Re-set it and continue; this alone is not staleness.
-   - **The world moved → stale (step 2).** The set is `Complete`/`Ignored`, or a record changed
+   - **The world moved → stale (step 2).** The set is `complete`/`ignore`, or a record changed
      after `checkpoint_at`, or the instance differs, or unrecorded updates landed in the set.
      Stop and ask.
 
@@ -94,18 +92,16 @@ straight to it. **Without an id** — list and ask; never guess by mtime.
    removed (finished). A row left `in-progress` names a session that no longer exists.
 5. **Restate** where things stand + the NEXT action in one or two lines, then continue.
 
-If someone hand-wrote a session log but no per-id pointer / index row exists, that log was never
-checkpointed — treat it as history, not a live handoff, and reconstruct current state from the
-live surfaces (the `checkpoint` skill's step 1 table).
+A session log or legacy `_RESUME.md` with no index row was never checkpointed — treat it as
+history, not a live handoff, and reconstruct current state from the live surfaces (the
+`checkpoint` skill's step 1 table).
 
 ## The registry wins for state
 
 The session log's `## Resume pointer` section is a **convenience copy**, written once and then left
 behind. `_CHECKPOINTS.md` and the per-id pointer are authoritative. When they disagree, believe the
-registry and don't narrate the log's pointer at all — not even as "the log says X, but".
-
-The log's copy is written once and never corrected, while the registry is updated on every
-checkpoint and resume. A stale copy that a reader trusts is worse than no copy.
+registry and don't narrate the log's pointer at all — not even as "the log says X, but". The
+registry is updated on every checkpoint and resume; the log's copy never is.
 
 The log's `## Checkpoints` blocks are a different thing entirely: narrative, past tense, what landed
 in each segment. They cannot go stale, and they are the right thing to read for *what happened
@@ -115,7 +111,7 @@ before you got here* — as history, never as current state.
 
 - If `_CHECKPOINTS.md` doesn't exist, there are no checkpoints to resume — tell the user plainly
   and reconstruct current state from the live surfaces (git, ServiceNow, or whatever the work
-  actually lives on). A `_RESUME.md` file without a registry row is history, not a live handoff.
+  actually lives on).
 - `status` is `live` | `in-progress` (defined in the `checkpoint` skill's Index schema). A
   finished or abandoned thread has no row.
 - Ids are minted by the `checkpoint` skill (4 chars, alphabet `23456789abcdefghjkmnpqrstuvwxyz`).
