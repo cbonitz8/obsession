@@ -133,7 +133,7 @@ Then set the type's dynamic properties (`project`, `author`, `sn_project`, …) 
   obsidian vault="X" property:set name="status" value="in-progress" path="<...>.md"
   obsidian vault="X" property:set name="project" value="<Project Name>" path="<...>.md"
   obsidian vault="X" property:set name="author" value="<author>" path="<...>.md"
-  obsidian vault="X" property:set name="sn_project" value="<Project Name>" path="<...>.md"
+  obsidian vault="X" property:set name="sn_project" value="<project_value>" path="<...>.md"
   ```
 
 ## During a Session
@@ -185,7 +185,7 @@ Runs **after** step 2. Roll up from the curated Summary, never from raw `## Chec
 
 - [ ] Create from template ([SCHEMAS.md](SCHEMAS.md) → Daily Log):
   ```bash
-  obsidian vault="X" create path="Daily Logs/<brief description>.md" template="Daily Log"
+  obsidian vault="X" create path="Daily Logs/<YYYY-MM-DD> - <brief description>.md" template="Daily Log"
   # run the create recipe with sn_category=daily_log, then:
   obsidian vault="X" property:set name="author" value="<author>" path="Daily Logs/<name>.md"
   obsidian vault="X" property:set name="projects" value="Project1,Project2" type=list path="Daily Logs/<name>.md"
@@ -227,7 +227,7 @@ obsidian vault="X" property:set name="status" value="completed" path="<path>"
 obsidian vault="X" create path="<project>/Project Overviews/<Project Name> Overview.md" template="Project Overview"
 # run the create recipe with sn_category=project_overview, then:
 obsidian vault="X" property:set name="project" value="<Project Name>" path="<...> Overview.md"
-obsidian vault="X" property:set name="sn_project" value="<Project Name>" path="<...> Overview.md"
+obsidian vault="X" property:set name="sn_project" value="<project_value>" path="<...> Overview.md"
 ```
 
 ## Vault Index and Lint

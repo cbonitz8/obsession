@@ -6,7 +6,7 @@ Every file carries standardized YAML frontmatter; tooling and Dataview queries d
 
 - `sn_sys_id` — remote record id; empty on a new file (the create recipe resets the template's value)
 - `sn_category` — maps to remote document category (see Category reference)
-- `sn_project` — maps to remote project field
+- `sn_project` — the remote project field's stored **value**, not its display label (Snobby: the `u_project` choice value, e.g. `vendor_services`). Copy it from the project's overview note. A new project needs its choice added on the backend first; Snobby names the project folder from the choice label, so a value with no choice creates a stray folder named after the raw value.
 - `sn_tags` — comma-separated tags (e.g., "archived", "complete")
 - `sn_synced: false` — set on creation/edit; the sync plugin flips it to true after push
 
@@ -37,7 +37,7 @@ records:                        # optional — instance records touched
     name: RecordName
     action: modified|created|deleted
 sn_category: session_log
-sn_project: "Project Name"
+sn_project: "<project_value>"
 sn_tags: ""
 sn_synced: false
 ---
@@ -82,7 +82,7 @@ author: <author>                # required
 qa: true                        # optional — set on QA testing guides/checklists
 superseded_by: "[[link]]"       # required if status: superseded
 sn_category: design_spec
-sn_project: "Project Name"
+sn_project: "<project_value>"
 sn_tags: ""
 sn_synced: false
 ---
@@ -100,7 +100,7 @@ project: "Project Name"         # required — canonical name, used for matching
 status: active                  # required — active|complete|on-hold
 type: project                   # required — literal "project" or "area"
 sn_category: project_overview
-sn_project: "Project Name"
+sn_project: "<project_value>"
 sn_tags: ""
 sn_synced: false
 ---

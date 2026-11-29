@@ -48,7 +48,7 @@ Read the vault path from the project's CLAUDE.md or memory. Expected layout:
 | Component doc | `<Display Name>.md` | `Data Grid Component.md` |
 | Index | `index.md` | `index.md` |
 
-- Dates live in the `date:` frontmatter property, not the filename. Files with dates in the name are legacy; new files omit the date.
+- Dates always live in the `date:` frontmatter property. Daily logs also carry the date in the filename: `YYYY-MM-DD - <description>.md`. Other notes omit the date from the filename.
 - Session/daily descriptions: lowercase, concise, `+` to join topics
 - Plan names: kebab-case
 - Overview filenames carry the project prefix so they stay distinguishable in flat views (search, browser)
