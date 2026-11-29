@@ -165,7 +165,7 @@ obsidian vault="X" append path="<session>.md" content="## <new heading>\n\n<cont
 - [ ] Status lines match what was accomplished, not what was planned
 - [ ] Check off stale checkboxes across active projects (`tasks todo verbose`); set plan `status: completed` when all steps are done
 - [ ] Catch stale claims: "needs testing" when tests passed, "in progress" when done, finished phases listed as upcoming
-- [ ] **Boarded features current?** If this session changed ticket status or gates for a feature with a progress board (`<project>/Boards/<feature-slug>.html`) and the board wasn't refreshed in-turn, refresh it per snkit's `sn-board` skill (skip silently if snkit isn't installed or the feature has no board)
+- [ ] **Feature logs current?** If snkit is installed and this session changed ticket status, confirm each change reached the feature's `_<feature-slug>.md` log via `worklog` (per snkit's `sn-board` skill); then run snkit's `scripts/snobby-sync.sh` once. Skip silently if snkit isn't installed.
 
 ### 2. Session log — **curate, don't compose**
 
