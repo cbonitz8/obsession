@@ -6,7 +6,8 @@ description: "Use to checkpoint work before clearing context. Trigger on /obsess
 # checkpoint
 
 Bridges the **update session log → `/clear` → resume** loop. This skill checkpoints;
-`checkpoint-resume` resumes, reconciling against the schema and capture table defined here.
+`checkpoint-resume` resumes, reconciling against the artifact schemas in [SCHEMA.md](SCHEMA.md)
+and the capture table defined here.
 
 Only the human can run `/clear` — this skill CANNOT clear its own context. A checkpoint ends by
 telling the user it's safe to clear.
@@ -23,7 +24,7 @@ thread; resume without an id lists the open ones and asks.
 
 1. **Per-id pointer** — `<project>/Session Logs/_RESUME-<id>.md`. The durable, high-fidelity
    handoff for ONE thread. Never clobbered by another thread (different id = different file).
-   Schema below.
+   Schema in [SCHEMA.md](SCHEMA.md).
 2. **Vault index** — `<vault-root>/_CHECKPOINTS.md`. One row per checkpoint id. The
    authoritative "what can I resume, and where does it live" registry. Resume reads THIS, not
    mtime. Do not hand-edit ids.
@@ -34,115 +35,37 @@ writes it. Resume consumes one it finds; nothing else reads it.
 ### Checkpoint id
 
 A **4-character** id from the unambiguous alphabet `23456789abcdefghjkmnpqrstuvwxyz`
-(no `0 1 o l i`), e.g. `k7f3`, `q9m2`, `h4tx`. Mint one per NEW thread. Before using a freshly
-minted id, grep `_CHECKPOINTS.md` for it and regenerate on the rare collision. **If this
+(no `0 1 o l i`), e.g. `k7f3`, `q9m2`, `h4tx`. Mint one per NEW thread with
+`node <plugin>/skills/checkpoint/scripts/registry.mjs mint --vault <vault-root>` — it returns an
+id absent from the registry and from every `_RESUME-<id>.md` filename under the vault. **If this
 session was itself resumed from an id, reuse that same id** when re-checkpointing the same
 thread — do not mint a new one (keeps one thread = one id across its whole life).
 
 ### Per-id pointer schema (`_RESUME-<id>.md`)
 
-```markdown
----
-type: resume-pointer
-id: <4-char id>
-project: <Project>
-checkpoint_at: <YYYY-MM-DD HH:MM ±HHMM>  # when this pointer was written — INCLUDE THE OFFSET.
-                                          # Resume compares this against `sys_updated_on`,
-                                          # which is instance time (commonly UTC). A bare
-                                          # local timestamp compared to a UTC one is off by
-                                          # hours and will misjudge staleness at the boundary.
-session_log: "[[<full session-log note title>]]"
-status: live | in-progress               # live = parked, waiting to be resumed; in-progress = a
-                                          # session resumed it and owns the thread. A finished or
-                                          # abandoned thread has no status: this file and its row
-                                          # are deleted (Index schema → Finishing a thread).
-resumed_at: <YYYY-MM-DD HH:MM ±HHMM>      # set on resume (in-progress only); removed on the next
-                                          # checkpoint, which flips the thread back to live
-# --- working-state fingerprint ---
-# Fill the block for each surface in play (step 1). Omit blocks for surfaces
-# that aren't — an all-n/a block is noise, and a MISSING block is a claim you
-# never checked. If NO surface applies, write `surfaces: none` and say what
-# does pin the work (vault files, a scratch dir, an external ticket).
-surfaces: <git | servicenow | git+servicenow | none>
-# -- git (when in play) --
-git_repo: <path>                          # branch + sha mean nothing without it, and one
-                                          # vault project can span several repos
-git_branch: <branch>
-git_head: <short sha>
-git_ahead_of_base: <N vs. the base named below>
-git_base: <branch or ref the ahead-count is measured against>   # on the default branch
-                                          # with uncommitted work, that's `origin/<branch>`
-git_dirty: <true/false>
-git_dirty_files:                          # WHICH files, not just whether. A bare boolean
-  - <path>                                # cannot catch "different files dirty now" — the
-                                          # git counterpart of records_in_flight. Omit if clean.
-# -- servicenow (when in play) --
-instance: <dev | prod | other name>       # REQUIRED for SN. A pointer without it
-                                          # reconciles clean against the wrong instance.
-update_set: "<name> (<sys_id>)"
-update_set_state: <in progress | complete | ignore>   # lowercase, normalised — the tools
-                                          # disagree (sndeck us get says "In progress",
-                                          # MCP says "in progress", sndeck status prints
-                                          # "complete"/"ignore"). Resume string-matches
-                                          # this, so normalise on write.
-sndeck_staged: <none | N staged: X local-only, Y dirty, Z clean>
-  # `local-only` is its own value and MUST NOT be folded into "clean".
-  # sndeck's summary line "clean — nothing to push" means "no diff vs. the
-  # pull-time snapshot" — NOT "pushed". A record can be local-only and clean
-  # at once. Recording that as "clean" asserts work landed that never did.
-records_in_flight:                        # ONLY records this session actually worked on,
-  - <table> <sys_id> @ <sys_updated_on>   # with their instance timestamp at checkpoint time.
-                                          # This is what makes "someone else changed it
-                                          # since" detectable at all.
-  # Derive candidates from live state (step 1), then NARROW to this session's work.
-  # A sndeck staging area accumulates for months and across users — listing all of it
-  # here inverts the field into a false-alarm generator, because resume fires staleness
-  # the moment ANYONE touches ANY listed record. Everything staged but inert goes below.
-staged_but_inert:                         # staged, not this session's work. Recorded so
-  - <table> <sys_id>                      # resume knows they were staged without arming
-                                          # a staleness signal on them. Omit if none.
-other_sets_dirty:                         # sndeck status warns about unpushed edits
-  - "<set name> [<state>] — <table>/<record>"   # stranded in OTHER sets. Often the most
-                                          # actionable thing on screen. Omit if none.
----
-
-NEXT: <the single first action the resuming session should take>
-
-<the full Resume pointer block: Working state / Landed / NEXT / Frontier / Pending verification>
-```
+The frontmatter schema moved to [SCHEMA.md](SCHEMA.md#per-id-pointer-schema-_resume-idmd) — read
+it before writing a pointer.
 
 ### Index schema (`<vault-root>/_CHECKPOINTS.md`)
 
-```markdown
-# Checkpoints — resume registry (authoritative; do not hand-edit ids)
-
-| id | checkpoint_at | status | project | session_log | pointer |
-|----|---------------|--------|---------|-------------|---------|
-| k7f3 | 2026-08-04 15:30 -0500 | live | EIS 2.0 | [[sync orchestrator engine + employee specs]] | EIS 2.0/Session Logs/_RESUME-k7f3.md |
-```
-
-Newest row on top. One row per id — **upsert** (update the existing row when re-checkpointing
-that id; append a new row for a new id). The registry lists **open threads only**: every row
-is either waiting to be resumed or being worked.
-
-`status` is one of:
-- **`live`** — parked. The pointer is the current handoff, waiting for a session to resume it.
-  Written by every checkpoint.
-- **`in-progress`** — a session resumed it (`checkpoint-resume` step 4) and owns the thread. The
-  pointer's state is being superseded by that session's work, so it is a lead, not a handoff.
-  The next checkpoint of the same id flips it back to `live`.
-
-A parked thread is normal. Most rows wait on a human decision for days. Time since
-`checkpoint_at` measures the human's queue, not abandonment, so status never changes for
-inactivity, a closed pane or a shrinking fleet.
+Columns, `\|` escaping, the `live` / `in-progress` status list and the parked-thread rule are in
+[SCHEMA.md](SCHEMA.md#index-schema-vault-root_checkpointsmd).
 
 ### Finishing a thread
 
 A thread leaves the registry only when it is **finished** (its NEXT is done and verified against
 live state; anything left is a human act tracked in the session log's Open Issues) or
 **abandoned** (the user drops it). Either way, with the user's OK, **delete its row and its
-`_RESUME-<id>.md` file**. The thread's story stays in its session log, so nothing is lost. Ask on
-evidence only, never from silence. No evidence either way? The row stays.
+`_RESUME-<id>.md` file**:
+
+```
+node <plugin>/skills/checkpoint/scripts/registry.mjs remove --vault <vault-root> \
+  --id <id> --expect-at "<the row's checkpoint_at>"
+```
+
+It deletes the row and its pointer under the lock. exit 3 means the row or pointer moved since
+you read it; nothing was deleted — re-read and reconcile, don't force it. The thread's story stays in its session log, so nothing is lost. Ask on evidence only, never from
+silence. No evidence either way? The row stays.
 
 ## Checkpoint (before `/clear`)
 
@@ -198,8 +121,9 @@ can continue without re-deriving anything.
    **Note the vault project too.** The pointer's own path is `<project>/Session Logs/_RESUME-<id>.md`,
    and nothing in git or sndeck output names a vault project. Get it from the session log or ask —
    inferring it from an update set's name is a guess.
-2. **Determine the id.** Reuse the id this session was resumed from, if any; otherwise mint a
-   new 4-char id and confirm it's absent from `_CHECKPOINTS.md`.
+2. **Determine the id.** Reuse the id resumed or already minted for this thread in this session.
+   For a new thread mint one with the script above (the `scripts/` folder beside this file).
+   Never infer thread identity from project alone.
 3. **Ensure a session log exists** for the work in play. If none for today, create one via
    the `obsession` skill (invoke it — don't hand-roll frontmatter).
 4. **Fill the `## Resume pointer` section** of that log. Machine-crisp, not prose; verify each
@@ -251,18 +175,39 @@ can continue without re-deriving anything.
    nothing else is appended between checkpoints. If another section landed after it, place the block
    under the existing heading with Read + Edit rather than appending a second `## Checkpoints`.
 
-6. **Write the per-id pointer** `<project>/Session Logs/_RESUME-<id>.md` (overwrite if same id)
-   with the step-1 fingerprint and the pointer block, `status: live`, and no `resumed_at`. This is
-   what returns an `in-progress` thread to `live`. Nothing left to resume? Then the thread is
-   finished: skip the pointer and follow *Finishing a thread* instead.
-7. **Upsert the index row** in `<vault-root>/_CHECKPOINTS.md` (create the file with the header +
-   table if missing). Newest on top.
-8. **Leave Summary/Changes for wrap-up.** Step 5's block is this segment's narrative record —
+6. **Stage the per-id pointer** in a scratch file outside the vault (`$TMPDIR/_RESUME-<id>.md`),
+   never at its vault path: the fingerprint and the pointer block, `status: live`, no `resumed_at`,
+   and `id`, `project` and `checkpoint_at` exactly as step 7 passes them. Nothing left to resume?
+   The thread is finished: skip the pointer and follow *Finishing a thread* instead.
+7. **Commit pointer and row together.** The script takes the registry lock, refuses a stale
+   write, then writes `<project>/Session Logs/_RESUME-<id>.md` from the staged file and upserts the
+   row (newest on top, `\|` escaped, file created if missing). Writing the pointer any other way
+   reopens the race this step closes. This is what returns an `in-progress` thread to `live`.
+
+   ```
+   node <plugin>/skills/checkpoint/scripts/registry.mjs upsert --vault <vault-root> \
+     --id <id> --checkpoint-at "<YYYY-MM-DD HH:MM ±HHMM>" --status live \
+     --project "<Project>" --session-log "[[<session log>]]" \
+     --pointer "<Project>/Session Logs/_RESUME-<id>.md" --pointer-from "$TMPDIR/_RESUME-<id>.md" \
+     --expect-absent            # new id — or --expect-at "<the checkpoint_at this session last read or wrote>"
+   ```
+
+   - **exit 3** — another session wrote this id's row or pointer since you read it; nothing was
+     written. Stop: `get --id <id>`, read its pointer, reconcile with the user. Never retry with
+     a fresh `--expect-at` to force it through.
+   - **exit 2** — the staged file disagrees with the flags (id, project, checkpoint_at, status)
+     or the pointer path is wrong. Fix the staged file; nothing was written.
+   - **exit 1 `lock <path> held by pid …`** — another process holds the registry lock. Report the
+     holder and stop; do not delete the lock.
+8. **Re-read the saved files:** exactly one row for this id, a matching live pointer (project,
+   timestamp and session log), and the landed block in that log. On a mismatch, report the
+   partial save and stop before recommending `/clear`.
+9. **Leave Summary/Changes for wrap-up.** Step 5's block is this segment's narrative record —
    don't also pre-write Summary from it, because wrap-up consolidates every block into that section
    and a half-written Summary just gives curation something to reconcile. Open Issues and Changed
    Files are fine to keep current as you go. Optionally run `obsession`'s full wrap-up
    (daily log, standup, index) if the user wants it — ask, don't assume.
-9. **Tell the user it's safe to `/clear`, and SURFACE THE ID prominently**, e.g.:
+10. **Tell the user it's safe to `/clear`, and SURFACE THE ID prominently**, e.g.:
     > Checkpoint **`k7f3`** saved (EIS 2.0). Resume with **`/checkpoint-resume k7f3`**.
     Also name the session-log path + the one-line NEXT action. Stop — they press clear.
 
@@ -281,17 +226,20 @@ not to save effort. Each would be actively wrong:
   a log sink.
 
 If a checkpoint really is the end of the day's work, it is a wrap-up, not a checkpoint — run
-`obsession`'s wrap-up (step 8) and let the verification steps do their job.
+`obsession`'s wrap-up (step 9) and let the verification steps do their job.
 
 ## Resume
 
 Resume is the `checkpoint-resume` skill. It re-runs step 1's capture table above against the
-pointer's `surfaces:` to reconcile the fingerprint, so the table and the pointer schema live here
-as the single definition both directions use.
+pointer's `surfaces:` to reconcile the fingerprint, so the table lives here and the pointer
+schema in [SCHEMA.md](SCHEMA.md) — the single definitions both directions use.
 
 ## Notes
 
 - `obsession` does the log file I/O (templates, frontmatter, daily log, standup, index). The
-  per-id pointer and `_CHECKPOINTS.md` are owned by THIS skill — write them directly.
+  per-id pointer and `_CHECKPOINTS.md` are owned by THIS skill — write them through its script.
+- **No `node`?** Fall back to Read + Edit on `_CHECKPOINTS.md` and writing the per-id pointer
+  directly, keep step 8's re-read verification, and tell the user the write was **unlocked** —
+  two concurrent sessions can silently lose a row, overwrite each other's pointer, or both claim one id.
 - `/clear` discards the conversation; the pointer is the only handoff that survives it, and the
   fingerprint keeps it honest across time.

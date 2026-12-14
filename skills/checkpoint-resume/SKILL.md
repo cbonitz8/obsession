@@ -7,8 +7,9 @@ description: Resume work from a specific checkpoint id, deterministically. Trigg
 
 Takes an optional **4-char checkpoint id** and resumes that exact thread.
 
-The pointer schema and per-surface capture table are defined once, in the **`checkpoint`** skill
-(*Per-id pointer schema* and *Checkpoint* step 1). Read those when reconciling.
+The pointer schema lives in the **`checkpoint`** skill's [SCHEMA.md](../checkpoint/SCHEMA.md); the
+per-surface capture table is defined once, in that skill's *Checkpoint* step 1. Read both when
+reconciling.
 
 ## Resume (after `/clear`, fresh session)
 
@@ -19,7 +20,10 @@ straight to it. **Without an id** — list and ask; never guess by mtime.
    - **Id given:** open `<vault-root>/_CHECKPOINTS.md`, find the row for that id, and read the
      `pointer` file it names. If the id isn't in the index, the thread is finished or was never
      checkpointed: say so and list the open rows.
-   - **No id:** read `_CHECKPOINTS.md` and show every row, newest first: id, status, project,
+   - **Either path:** resolve the vault first; ids are vault-local. Only `live` and `in-progress`
+     rows are open. Skip legacy `complete` rows. Stop before claiming if the id is duplicated,
+     the pointer is missing, or its id, project or status disagrees with the row.
+   - **No id:** read `_CHECKPOINTS.md` and show open rows by descending checkpoint time: id, status, project,
      checkpoint_at, NEXT. Ask the user which id to resume. Do NOT auto-pick, and do NOT fall back
      to mtime over `_RESUME.md` files.
    - **The row is `in-progress`:** another session resumed it at `resumed_at` and may still be on
@@ -77,10 +81,21 @@ straight to it. **Without an id** — list and ask; never guess by mtime.
    open, the branch is checked out, the staging area holds what the pointer recorded. Fix drift
    before acting.
 4. **Resolve the pointer's status.** One of:
-   - **Resumed** → flip that id's row and its per-id file to `status: in-progress`, and set
-     `resumed_at` in the file. The thread is now this session's, and the pointer is spent as a
-     handoff. The next checkpoint of the same id writes a fresh pointer and flips it back to
-     `live`. Finishing the work instead? Follow the `checkpoint` skill's *Finishing a thread*.
+   - **Resumed** → claim it. The script flips the row and the per-id file to `in-progress` and
+     sets the file's `resumed_at`, together under the registry lock; never edit either by hand:
+
+     ```
+     node <plugin>/skills/checkpoint/scripts/registry.mjs claim --vault <vault-root> \
+       --id <id> --expect-at "<the row's checkpoint_at>" --resumed-at "<YYYY-MM-DD HH:MM ±HHMM>"
+     ```
+
+     exit 3 means another session claimed or re-checkpointed it since you read the row, or the
+     pointer is missing or disagrees with the row; nothing was written. Show the
+     user what is there now and ask. `--takeover` (which requires the row to be `in-progress` with
+     that `checkpoint_at`, and leaves it `in-progress`) only on the user's explicit OK. The thread
+     is now this session's, and the pointer is spent as a handoff. The next checkpoint of the same
+     id writes a fresh pointer and flips it back to `live`. Finishing the work instead? Follow the
+     `checkpoint` skill's *Finishing a thread*.
      If the project also has a legacy `<project>/Session Logs/_RESUME.md`, consume it:
      overwrite it with a one-line tombstone naming the id, so it can't be mis-read later.
    - **Finished or abandoned** → with the user's OK, delete the row and its `_RESUME-<id>.md`
@@ -112,6 +127,7 @@ before you got here* — as history, never as current state.
 - If `_CHECKPOINTS.md` doesn't exist, there are no checkpoints to resume — tell the user plainly
   and reconstruct current state from the live surfaces (git, ServiceNow, or whatever the work
   actually lives on).
-- `status` is `live` | `in-progress` (defined in the `checkpoint` skill's Index schema). A
-  finished or abandoned thread has no row.
+- `status` is `live` | `in-progress` (defined in the `checkpoint` skill's
+  [SCHEMA.md](../checkpoint/SCHEMA.md#index-schema-vault-root_checkpointsmd)). A finished or
+  abandoned thread has no row.
 - Ids are minted by the `checkpoint` skill (4 chars, alphabet `23456789abcdefghjkmnpqrstuvwxyz`).

@@ -7,6 +7,20 @@ description: Use when starting a work session (to load recent project context), 
 
 Track work sessions, daily progress, and standup notes in an Obsidian vault.
 
+## Select the vault before setup
+
+Use the explicitly selected vault or the project's configured vault. If ambiguous, ask before
+reading settings or writing notes. Never choose a vault by checkpoint id alone.
+
+For the personal vault with `caleb/Projects/Vault System/Design Specs/session-logs-and-checkpoints.md`,
+read that contract instead of applying the work-vault setup below. Use plain Markdown under
+`caleb/Projects/<Project>/`, matching sibling frontmatter. Read the overview and latest session
+log (exclude `_RESUME-*`); the registry and per-id pointer outrank the log's handoff. Use
+`checkpoint` and `checkpoint-resume` for thread operations. At wrap-up consolidate checkpoint
+deltas, record decisions, open issues and NEXT, and settle only ids this session owns. Skip
+Snobby, `sn_*` fields, templates, daily logs, standup, index and lint. Return here; the remaining
+instructions apply to the work vault.
+
 Reference files, loaded on demand:
 - **[SCHEMAS.md](SCHEMAS.md)** — frontmatter schema per file type. Read before creating or editing frontmatter.
 - **[REFERENCE.md](REFERENCE.md)** — vault structure, naming, tags, backlinks. Read when placing a file or wiring links.
@@ -176,7 +190,7 @@ If the session checkpointed, the log has a `## Checkpoints` section: one dated b
 - [ ] No `## Checkpoints` section? Compose Summary and Changes directly from the session's work.
 - [ ] Fill each placeholder — Summary, Changes, Open Issues, Changed Files, **Resume pointer** — in place with Read + Edit (see *Writing to session logs*).
 - [ ] **The Resume pointer is the handoff.** Machine-crisp, so a fresh session with zero memory can continue: current update set/branch/working state, what landed and where, the single NEXT action, the frontier, pending verification (human test, review, deploy). Verify each line against real state, not hope (same discipline as the `checkpoint` skill). It is a **convenience copy**: if the thread was checkpointed, `_CHECKPOINTS.md` and the per-id pointer win any disagreement.
-- [ ] **Settle every checkpoint id this session touched.** Each ends `live` (re-checkpointed via `checkpoint`) or removed. Remove only on evidence it is finished (NEXT done and verified against live state; only human acts left, tracked in Open Issues) or that the user dropped it: ask, then delete its `_CHECKPOINTS.md` row and `_RESUME-<id>.md` (`checkpoint` skill → *Finishing a thread*). A parked thread is normal and stays `live`.
+- [ ] **Settle only checkpoint ids this session owns.** Reading a pointer does not claim it. Each owned id ends `live` (re-checkpointed via `checkpoint`) or removed. Remove only on evidence it is finished (NEXT done and verified against live state; only human acts left, tracked in Open Issues) or that the user dropped it: ask, then delete its `_CHECKPOINTS.md` row and `_RESUME-<id>.md` (`checkpoint` skill → *Finishing a thread*). A parked thread is normal and stays `live`.
 - [ ] Set status complete: `obsidian vault="X" property:set name="status" value="complete" path="<session>"`
 
 ### 3. Daily log

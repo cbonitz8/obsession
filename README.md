@@ -197,3 +197,12 @@ is asked once if omitted. It is deliberately never stored, since those prioritie
 The admission rule is the whole skill: **a line exists only if someone outside the team can now do
 something they couldn't, or is no longer affected by something they were.** Status, internal chores,
 and effort metrics don't earn lines.
+
+## Development
+
+The `checkpoint` skill's registry and pointer writes go through `skills/checkpoint/scripts/registry.mjs`
+(Node built-ins only) — `mint`, `upsert`, `claim`, `remove`, `get` against `<vault>/_CHECKPOINTS.md`
+and each `_RESUME-<id>.md`. Row and pointer change together under one lock file, and a write based
+on a stale read is refused, so concurrent sessions can't lose a row, overwrite each other's
+pointer, or both claim one id. Its
+schemas live in `skills/checkpoint/SCHEMA.md`. Run the tests with `node --test tests/`.
