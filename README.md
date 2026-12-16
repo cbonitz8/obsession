@@ -125,7 +125,7 @@ If you use a sync plugin (e.g., Snobby for ServiceNow sync), the skill manages `
 **Starting work:**
 > "Let's work on Project X"
 >
-> Skill reads the vault index and latest daily log, reads the project overview, verifies status claims, and reports current state.
+> Skill reads the checkpoint registry and your own latest daily log, finds the project by search (not the vault index), reads its overview, checks state claims against the real system, and reports current state.
 
 **Wrapping up:**
 > "Let's wrap up"

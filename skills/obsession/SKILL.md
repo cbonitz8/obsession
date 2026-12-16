@@ -108,22 +108,23 @@ Then set the type's dynamic properties (`project`, `author`, `sn_project`, …) 
 
 **Checklist — run at session start:**
 
-- [ ] **Read the vault index** (skip if it doesn't exist yet; wrap-up creates it):
-  ```bash
-  obsidian vault="X" read path="Index/index.md"
-  ```
+- [ ] **Read `<vault-root>/_CHECKPOINTS.md`.** A row for the thread you're continuing is the authoritative handoff: resume through `/checkpoint-resume <id>`. A row's `status: in-progress` only means a session once resumed it, not that anyone is working on it now; check `checkpoint_at` before treating it as live.
 
-- [ ] **Read the most recent daily log:**
+- [ ] **Read your own most recent daily log.** Daily Logs holds every teammate's logs, and many filenames carry no date, so "newest file" is not "your newest log". Take the files whose `author:` is you, matched case-insensitively (`Caleb` and `caleb` are the same author), and pick the latest `date:` property. Never orient from a teammate's log.
+
+- [ ] **Find the project by searching, not from the index.** Do not read `Index/index.md` at session start: it is a large catalog (over 100 KB) and costs more than it tells you. Search for the project, table or artifact name instead, and read what hits:
   ```bash
-  obsidian vault="X" files folder="Daily Logs"
-  obsidian vault="X" read path="Daily Logs/<most recent>.md"
+  obsidian vault="X" search query="<project, table or artifact name>" format=json
   ```
+  Read the index only when you need the full catalog: which projects exist at all, or prior recon before writing a spec.
 
 - [ ] **Read the latest session log's Resume pointer** for each project you're continuing — the last session's handoff (update set/branch, what landed, NEXT action, frontier). Read it before exploring code and verify its claims against real state. If `<vault-root>/_CHECKPOINTS.md` has a row for this thread, **that row and its per-id pointer are authoritative** (the log's copy can lag by hours): resume through `/checkpoint-resume <id>` instead.
   ```bash
   obsidian vault="X" files folder="<project>/Session Logs"
   obsidian vault="X" read path="<project>/Session Logs/<most recent>.md"
   ```
+
+- [ ] **Never take current state from a note.** Every state claim in the vault — prod or dev, promoted or not, version, test count, active update set — in the index, an overview, a daily log or a Resume pointer is a record of what was true when it was written, and can be months stale. Before acting on one, check the system itself: committed update sets on prod (`sys_remote_update_set`), the record on the instance, or `git log` for a repo. When a note and the system disagree, the system wins; say so in your session log.
 
 - [ ] **Read the project overview** for each project you'll touch:
   ```bash
