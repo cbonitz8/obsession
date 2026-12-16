@@ -74,7 +74,8 @@ A read-only audit of vault health. Scans, reports, asks which to fix — changes
 | **Missing index entries** | Files in the vault not listed in `Index/index.md` |
 | **Stale index entries** | Index entries pointing to files that no longer exist |
 | **Orphan pages** | Files with zero backlinks |
-| **Stale overviews** | Overview status claims that don't match actual project state |
+| **Undated overview state** | `## History` (or legacy `## Current Status`) lines with no date, or present-tense state claims ("not built", "in progress") |
+| **Unmigrated overviews** | Overviews still headed `## Current Status` instead of `## History` |
 | **Unclosed plans** | All tasks checked off but `status` still `active` |
 | **Unclosed sessions** | `status: in-progress` on session logs from past days |
 | **Uncurated checkpoints** | `status: complete` session logs still carrying a `## Checkpoints` section — wrap-up step 2 was skipped |
@@ -107,7 +108,8 @@ A read-only audit of vault health. Scans, reports, asks which to fix — changes
    - **Uncurated checkpoints** → report only, and offer to run wrap-up step 2 on that log; consolidating blocks into a Summary is a judgement call, not a frontmatter fix, and deleting the section without doing it destroys the only record of those segments
    - **Unclosed plans** → set `status: completed`
    - **Missing frontmatter** → add required fields with sensible defaults
-   - **Stale overviews** → read current state, update the status line
+   - **Undated overview state** → check the system, then add a dated History entry recording what is true; never rewrite the old line
+   - **Unmigrated overviews** → rename the heading to `## History`; leave the content as it is
    - **Broken wikilinks / orphan pages / missing backlinks** → report only; the user decides intent
 
 ### What lint does NOT do

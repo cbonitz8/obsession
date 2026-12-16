@@ -131,7 +131,7 @@ Then set the type's dynamic properties (`project`, `author`, `sn_project`, …) 
   obsidian vault="X" read path="<project>/Project Overviews/<Project Name> Overview.md"
   ```
 
-- [ ] **Verify claims.** Cross-check the daily log's Open Threads and project status against the overview and actual code/instance state — a prior session may have finished work without updating the overview. Correct the overview (Read + Edit) **before** reporting status.
+- [ ] **Verify claims.** Cross-check the daily log's Open Threads and the overview's History against actual code/instance state — a prior session may have finished work without recording it. When the system shows something the overview doesn't, add a dated History entry ([SCHEMAS.md](SCHEMAS.md) → Project Overview) **before** reporting status; never rewrite an older entry.
 
 - [ ] **Scan stale checkboxes** across active project files; check off what's done and close finished plans:
   ```bash
@@ -169,7 +169,7 @@ obsidian vault="X" append path="<session>.md" content="## <new heading>\n\n<cont
 
 **Filing synthesis.** Reusable analysis (cross-project comparisons, architectural decisions, research) belongs in the vault, not just chat: a Design Spec (`type: plan`) if project-specific, a Resource (`type: component`) if cross-project. Ask first: "This analysis seems worth keeping — want me to save it to the vault?"
 
-**Keeping the overview current.** After finishing a feature or phase, update the Status section immediately (Read + Edit), not at wrap-up. Status is one scannable sentence. Overviews hold what/how/ecosystem only; field tables, API lists and implementation detail go in the technical reference doc ([SCHEMAS.md](SCHEMAS.md) → Project Overview).
+**Recording in the overview.** After finishing a feature or phase, add one dated History entry immediately (Read + Edit), not at wrap-up: what happened, in past tense, naming the update set, PR or commit that proves it. Never rewrite an existing entry, and never write current state. Overviews hold what/how/ecosystem only; field tables, API lists and implementation detail go in the technical reference doc ([SCHEMAS.md](SCHEMAS.md) → Project Overview).
 
 ## Wrapping Up
 
@@ -177,9 +177,9 @@ obsidian vault="X" append path="<session>.md" content="## <new heading>\n\n<cont
 
 ### 1. Verify completed work
 - [ ] Re-read every overview you touched this session
-- [ ] Status lines match what was accomplished, not what was planned
+- [ ] Each overview you touched has a dated History entry for what landed, in past tense, naming its proof (update set, PR, commit) — what was accomplished, not what was planned
 - [ ] Check off stale checkboxes across active projects (`tasks todo verbose`); set plan `status: completed` when all steps are done
-- [ ] Catch stale claims: "needs testing" when tests passed, "in progress" when done, finished phases listed as upcoming
+- [ ] Catch undated present-tense state you wrote this session ("needs testing", "in progress", "not promoted") and rewrite it as a dated past-tense entry
 - [ ] **Feature logs current?** If snkit is installed and this session changed ticket status, confirm each change reached the feature's `_<feature-slug>.md` log via `worklog` (per snkit's `sn-board` skill); then run snkit's `scripts/snobby-sync.sh` once. Skip silently if snkit isn't installed.
 
 ### 2. Session log — **curate, don't compose**
@@ -226,7 +226,7 @@ obsidian vault="X" property:set name="status" value="completed" path="<path>"
 
 ### 7. Post-session verification
 - [ ] Backlinks in active files point to correct paths
-- [ ] No overview holds stale status claims or implementation detail
+- [ ] No overview you touched gained undated present-tense state or implementation detail
 - [ ] All new/modified files have `sn_synced: false` (the plugin sets this on edit)
 
 ## Project Lifecycle

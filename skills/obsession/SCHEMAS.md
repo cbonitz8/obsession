@@ -112,9 +112,11 @@ sn_synced: false
 - **What it is** — what the project/area does, who uses it, what problem it solves
 - **How it works** — high-level user-facing workflow (not implementation internals)
 - **Ecosystem** — how it connects to other projects, with `[[wikilinks]]`
-- **Current status** — one scannable line summarizing where things stand
+- **History** (`## History`) — dated, past-tense entries, newest at the top, one line each: `- YYYY-MM-DD: <what happened>, <proof>` (e.g. `- 2026-11-17: Tech Product Billing Updates 3 committed to prod.`). Add new entries at the top; never edit or delete an existing one.
 
-**Overview content — what does NOT belong:** field-level data-model tables, REST endpoint lists, business-rule firing orders, code snippets, phase-by-phase build history, plans tables (plans are discoverable via backlinks and session logs).
+**No current state in an overview.** Never write undated present-tense state ("not built", "in progress", "not promoted", "maintenance only"): it goes stale the day the work moves, and agents act on it. Current state is checked against the system — committed update sets on prod (`sys_remote_update_set`), the record on the instance, `git log` — never read from a note. Overviews not yet migrated still carry `## Current Status`: treat its paragraphs as history, true as of their stamps, and add new entries there in History form until the heading is renamed.
+
+**Overview content — what does NOT belong:** field-level data-model tables, REST endpoint lists, business-rule firing orders, code snippets, build narrative beyond one line per History entry (that belongs in session logs), plans tables (plans are discoverable via backlinks and session logs).
 
 **Technical detail** goes in a separate reference doc at `<project>/Design Specs/<project-name>-technical-reference.md` (`type: plan`, `status: active`), linked from the overview's Ecosystem section. Only create one for projects with substantial technical detail (data models, APIs, architecture).
 

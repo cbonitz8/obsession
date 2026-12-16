@@ -32,7 +32,7 @@ A Claude Code plugin for tracking work sessions, daily progress, and standup not
 - **Session logs** — per-project work session tracking with changed files, open issues, and plan references
 - **Daily logs** — cross-project daily summaries with links to session logs and open threads
 - **Standups** — shared daily standup notes with per-author sections
-- **Project overviews** — living status documents kept current as work progresses
+- **Project overviews** — what each project is, plus a dated, append-only History (no current-state claims; agents check the real system)
 - **Design specs** — plan tracking with status lifecycle (active / completed / superseded)
 - **Vault index** — auto-maintained catalog of all vault files for fast LLM orientation
 - **Lint** — read-only vault health audit that flags issues and asks before fixing
@@ -130,7 +130,7 @@ If you use a sync plugin (e.g., Snobby for ServiceNow sync), the skill manages `
 **Wrapping up:**
 > "Let's wrap up"
 >
-> Skill runs the wrap-up checklist: updates overview status, finalizes session log, creates daily log with verified state, updates standup notes, and incrementally updates the vault index.
+> Skill runs the wrap-up checklist: adds dated History entries to overviews, finalizes session log, creates daily log with verified state, updates standup notes, and incrementally updates the vault index.
 
 **Linting:**
 > "Lint the vault"
